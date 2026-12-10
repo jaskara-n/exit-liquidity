@@ -1,0 +1,16 @@
+[toolchain]
+anchor_version = "0.31.1"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+exit_guard = "CzssWzKrV6w9w8VTtAMyESwBirHW3HSCvnGEwkagUV8h"
+
+[programs.mainnet]
+exit_guard = "CzssWzKrV6w9w8VTtAMyESwBirHW3HSCvnGEwkagUV8h"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"
