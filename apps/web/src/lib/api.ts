@@ -110,11 +110,78 @@ export const api = {
   }) => request<PreparedSell>("/sell/prepare", { method: "POST", body: json(body) }),
   sendTransaction: (transaction: string) =>
     request<{ signature: string }>("/tx/send", { method: "POST", body: json({ transaction }) }),
+  search: (q: string) =>
+    request<{ query: string; results: SearchResult[]; source: string }>(
+      `/search?q=${encodeURIComponent(q)}`,
+    ),
+  check: (mint: string, amountUsd: number) =>
+    request<TokenCheck>(`/tokens/${encodeURIComponent(mint)}/check?amount=${amountUsd}`),
   transactionStatus: (signature: string) =>
     request<{ signature: string; status: string; error?: string }>(
       `/tx/${encodeURIComponent(signature)}`,
     ),
 };
+
+export interface SearchResult {
+  mint: string;
+  name: string;
+  symbol: string;
+  imageUrl: string | null;
+  priceUsd: number | null;
+  liquidityUsd: number | null;
+  volume24hUsd: number | null;
+  coingeckoCoinId: string | null;
+  listed: boolean;
+  marketCapRank: number | null;
+}
+
+export interface TokenCheck {
+  token: { mint: string; name: string; symbol: string; imageUrl: string | null; priceUsd: number };
+  realToken: {
+    coingeckoCoinId: string | null;
+    listed: boolean;
+    listedMint: string | null;
+    coinName: string | null;
+    marketCapRank: number | null;
+  };
+  roundTrip: {
+    amountUsd: number;
+    tokensWorthUsd: number;
+    returnUsd: number;
+    lossUsd: number;
+    lossPct: number;
+  };
+  safeSizes: { maxLoss: number; amountUsd: number }[];
+  health: {
+    liquidityUsd: number;
+    volume24hUsd: number | null;
+    fdvUsd: number | null;
+    marketCapUsd: number | null;
+    priceChange24hPct: number | null;
+    transactions24h: { buys: number; sells: number; buyers: number; sellers: number } | null;
+    poolCount: number;
+    oldestPoolCreatedAt: string | null;
+    lockedLiquidityPct: number | null;
+    holdersCount: number | null;
+    holdersDistribution: { key: string; label: string; pct: number }[];
+    mintable: boolean | null;
+    freezable: boolean | null;
+    isHoneypot: boolean | null;
+    gtScore: number | null;
+    gtVerified: boolean | null;
+    websites: string[];
+    categories: string[];
+  };
+  pools: {
+    address: string;
+    name: string;
+    dex: string | null;
+    reserveUsd: number;
+    volume24hUsd: number | null;
+  }[];
+  asOf: string;
+  source: string;
+}
 
 export interface PoolSlice {
   poolAddress: string;

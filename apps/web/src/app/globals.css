@@ -875,6 +875,133 @@ a.holding:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Before buying ---------- */
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.results {
+  display: grid;
+  margin: 12px -18px -18px;
+  padding: 0;
+  list-style: none;
+}
+
+.result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 18px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.result:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.verdict {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+
+.verdict-ok {
+  background: rgba(61, 220, 151, 0.1);
+  border: 1px solid rgba(61, 220, 151, 0.3);
+  color: #b9f5d8;
+}
+
+.verdict-warn {
+  background: rgba(255, 181, 71, 0.08);
+  border: 1px solid rgba(255, 181, 71, 0.28);
+  color: #ffe0ad;
+}
+
+.verdict-bad {
+  background: rgba(255, 107, 129, 0.1);
+  border: 1px solid rgba(255, 107, 129, 0.35);
+  color: #ffc2cc;
+}
+
+.trip {
+  display: grid;
+  gap: 12px;
+}
+
+.trip h2,
+.trip p {
+  margin: 0;
+}
+
+.trip-sentence {
+  font-size: 1.15rem;
+  line-height: 1.5;
+}
+
+.trip-sentence strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.spaced {
+  margin-top: 8px !important;
+}
+
+.safe-sizes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.safe-size {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--border);
+}
+
+.distribution {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  font-size: 0.85rem;
+}
+
+.dist-row {
+  display: grid;
+  grid-template-columns: 110px 1fr 52px;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dist-row span:last-child {
+  text-align: right;
+}
+
+.bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.bar div {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+
 /* ---------- Legacy account screen ---------- */
 
 .token {

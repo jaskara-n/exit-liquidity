@@ -14,6 +14,7 @@ const WalletMultiButton = dynamic(
 export const NAV = [
   { href: "/", label: "Value", icon: "◎" },
   { href: "/exit", label: "Exit", icon: "⇲" },
+  { href: "/check", label: "Before buying", icon: "✓" },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
