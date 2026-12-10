@@ -98,10 +98,12 @@ async function retryLater(
   status: "scheduled" | "waiting_price",
   delayMs: number,
   lastError: string,
+  isError = false,
 ) {
   const attempts = part.attempts + 1;
+  const errors = part.errors + (isError ? 1 : 0);
   if (Date.now() + delayMs >= plan.expiresAt.getTime()) {
-    await setPart(deps, part, { status: "cancelled", attempts, lastError });
+    await setPart(deps, part, { status: "cancelled", attempts, errors, lastError });
     await notify(
       deps,
       plan,
@@ -112,7 +114,7 @@ async function retryLater(
     await finishIfDone(deps, plan);
     return;
   }
-  await setPart(deps, part, { status, attempts, lastError });
+  await setPart(deps, part, { status, attempts, errors, lastError });
   await deps.queue.add(
     "execute-part",
     { planId: plan.id, partIndex: part.partIndex },
@@ -144,10 +146,17 @@ async function pauseIfLiquidityPulled(deps: { db: Db }, plan: PlanRow, currentUs
     baseline,
   ).toLocaleString("en-US")} → $${Math.round(currentUsd).toLocaleString("en-US")}, CoinGecko).`;
   await setPlan(deps, plan, "paused", reason);
-  await notify(deps, plan, "plan_paused", `${plan.symbol} plan paused`, reason, {
-    baselineUsd: baseline,
-    currentUsd,
-  });
+  await notify(
+    deps,
+    plan,
+    "plan_paused",
+    `${plan.symbol} plan paused`,
+    `${reason} No part is sold while paused; resume or cancel it in the app.`,
+    {
+      baselineUsd: baseline,
+      currentUsd,
+    },
+  );
   return true;
 }
 
@@ -161,11 +170,31 @@ export type PartOutcome =
   | "failed"
   | "sold";
 
+/**
+ * Runs one part. Any error thrown on the way (CoinGecko, RPC, Jupiter) is recorded on
+ * the part and it is scheduled again, so a part never ends up without a job.
+ */
 export async function executePart(
   deps: AutoDeps,
   planId: string,
   partIndex: number,
 ): Promise<PartOutcome> {
+  try {
+    return await runPart(deps, planId, partIndex);
+  } catch (error) {
+    const [plan] = await deps.db.select().from(autoPlans).where(eq(autoPlans.id, planId));
+    const [part] = await deps.db
+      .select()
+      .from(autoPlanParts)
+      .where(and(eq(autoPlanParts.planId, planId), eq(autoPlanParts.partIndex, partIndex)));
+    if (!plan || !part) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    deps.log("error", "auto part run failed", { planId, partIndex, error: message });
+    return failed(deps, plan, part, error, []);
+  }
+}
+
+async function runPart(deps: AutoDeps, planId: string, partIndex: number): Promise<PartOutcome> {
   const [plan] = await deps.db.select().from(autoPlans).where(eq(autoPlans.id, planId));
   const [part] = await deps.db
     .select()
@@ -228,7 +257,13 @@ export async function executePart(
   if (input.amount < amount) {
     const reason = "The wallet no longer holds enough of this token for the next part.";
     await setPlan(deps, plan, "paused", reason);
-    await notify(deps, plan, "plan_paused", `${plan.symbol} plan paused`, reason);
+    await notify(
+      deps,
+      plan,
+      "plan_paused",
+      `${plan.symbol} plan paused`,
+      `${reason} No part is sold while paused; resume or cancel it in the app.`,
+    );
     return "paused";
   }
 
@@ -291,6 +326,12 @@ export async function executePart(
   tx.sign([deps.executor]);
   const ours = [built.executeIndex, built.finishIndex];
 
+  // The user may have cancelled while this run was building the sale.
+  const [current] = await deps.db
+    .select({ status: autoPlans.status })
+    .from(autoPlans)
+    .where(eq(autoPlans.id, planId));
+  if (current?.status !== "active") return "skipped";
   await setPart(deps, part, { status: "executing", lastError: null });
   let signature: string;
   try {
@@ -359,15 +400,27 @@ async function failed(
     );
     return "waiting_price";
   }
+  if (name === "PartAlreadyExecuted") {
+    // An earlier run sold it; keep what that run recorded.
+    if (part.status !== "done") {
+      await setPart(deps, part, { status: "done", executedAt: part.executedAt ?? new Date() });
+    }
+    await finishIfDone(deps, plan);
+    return "sold";
+  }
   if (name === "PlanExpired") {
     await setPlan(deps, plan, "expired", "The plan reached its end date.");
     return "expired";
   }
-  const message = name ? `Blocked by the program: ${name}.` : "The sale failed on Solana.";
-  if (part.attempts + 1 >= MAX_ERROR_ATTEMPTS) {
+  const detail = error instanceof Error ? error.message : JSON.stringify(error);
+  const message = name
+    ? `Blocked by the program: ${name}.`
+    : `The sale could not go through: ${detail.slice(0, 200)}`;
+  if (part.errors + 1 >= MAX_ERROR_ATTEMPTS) {
     await setPart(deps, part, {
       status: "failed",
       attempts: part.attempts + 1,
+      errors: part.errors + 1,
       lastError: message,
     });
     await notify(
@@ -380,7 +433,7 @@ async function failed(
     await finishIfDone(deps, plan);
     return "failed";
   }
-  await retryLater(deps, plan, part, "scheduled", ERROR_RETRY_MS, message);
+  await retryLater(deps, plan, part, "scheduled", ERROR_RETRY_MS, message, true);
   return "retry";
 }
 

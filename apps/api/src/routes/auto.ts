@@ -214,6 +214,51 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
     }
   }
 
+  /** Checks the plan and the permission on Solana match the row; returns the problem, if any. */
+  async function checkOnChain(row: PlanRow, parts: PartRow[], executor: PublicKey) {
+    const account = await getAccount(rpcUrl, row.planAddress);
+    if (!account || account.owner !== programId.toBase58()) {
+      return {
+        error: "not_on_chain",
+        message: "The plan is not on Solana yet. Wait for the transaction to confirm.",
+      };
+    }
+    const onChain = decodePlan(account.data);
+    const matches =
+      onChain.owner.toBase58() === row.walletAddress &&
+      onChain.mint.toBase58() === row.mint &&
+      onChain.outputMint.toBase58() === row.outputMint &&
+      onChain.executor.equals(executor) &&
+      onChain.sizeLimit === BigInt(row.sizeLimitRaw) &&
+      onChain.expiresAt === Math.floor(row.expiresAt.getTime() / 1000) &&
+      onChain.parts.length === parts.length &&
+      parts.every((p) => {
+        const c = onChain.parts[p.partIndex];
+        return c && c.amount === BigInt(p.amountRaw) && c.minOut === BigInt(p.minOutRaw);
+      });
+    if (!matches) {
+      return {
+        error: "plan_mismatch",
+        message: "The plan on Solana does not match this plan. Cancel it and start again.",
+      };
+    }
+    const input = (await getTokenAccounts(rpcUrl, row.walletAddress)).find(
+      (a) => a.address === row.ownerInputAccount,
+    );
+    if (
+      !input ||
+      input.delegate !== row.planAddress ||
+      // Each sale uses up part of the approval, so only the unsold rest must remain.
+      BigInt(input.delegatedRawAmount ?? "0") < onChain.sizeLimit - onChain.sold
+    ) {
+      return {
+        error: "no_permission",
+        message: "The permission to sell is not on Solana. Cancel and start again.",
+      };
+    }
+    return null;
+  }
+
   app.get("/me/auto", async (request) => {
     const [wallet] = await db
       .select({ noticeAcceptedAt: wallets.autoNoticeAcceptedAt })
@@ -340,7 +385,8 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
     if (existing.length > 0 || (await accountExists(rpcUrl, plan.toBase58()))) {
       return reply.code(409).send({
         error: "plan_exists",
-        message: "This wallet already has a plan for this token. Cancel it first.",
+        message:
+          "This wallet already has a plan for this token. Cancel or close it on the plans page first.",
       });
     }
 
@@ -382,46 +428,49 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
     ]);
     const networkFeeLamports = await getFeeForTransaction(rpcUrl, transaction);
 
-    // An unsigned earlier attempt for the same token is replaced.
-    await db
-      .delete(autoPlans)
-      .where(
-        and(
-          eq(autoPlans.walletAddress, request.wallet),
-          eq(autoPlans.mint, body.mint),
-          eq(autoPlans.status, "awaiting_signature"),
-        ),
-      );
-    const [row] = await db
-      .insert(autoPlans)
-      .values({
-        walletAddress: request.wallet,
-        mint: body.mint,
-        symbol: market.symbol,
-        decimals,
-        outputMint: USDC_MINT,
-        planAddress: plan.toBase58(),
-        ownerInputAccount: input.address,
-        ownerOutputAccount: ownerOutput,
-        sizeLimitRaw: sizeLimit.toString(),
-        expiresAt,
-        status: "awaiting_signature",
-        liquidityBaselineUsd: liquidity.toFixed(2),
-      })
-      .returning();
-    const partRows = await db
-      .insert(autoPlanParts)
-      .values(
-        parts.map((p, i) => ({
-          planId: row!.id,
-          partIndex: i,
-          amountRaw: p.amount.toString(),
-          minOutRaw: p.minOut.toString(),
-          lowestPrice: p.lowestPrice,
-          dueAt: new Date(p.dueAt),
-        })),
-      )
-      .returning();
+    // An unsigned earlier attempt for the same token is replaced, in one transaction.
+    const { row, partRows } = await db.transaction(async (db) => {
+      await db
+        .delete(autoPlans)
+        .where(
+          and(
+            eq(autoPlans.walletAddress, request.wallet),
+            eq(autoPlans.mint, body.mint),
+            eq(autoPlans.status, "awaiting_signature"),
+          ),
+        );
+      const [row] = await db
+        .insert(autoPlans)
+        .values({
+          walletAddress: request.wallet,
+          mint: body.mint,
+          symbol: market.symbol,
+          decimals,
+          outputMint: USDC_MINT,
+          planAddress: plan.toBase58(),
+          ownerInputAccount: input.address,
+          ownerOutputAccount: ownerOutput,
+          sizeLimitRaw: sizeLimit.toString(),
+          expiresAt,
+          status: "awaiting_signature",
+          liquidityBaselineUsd: liquidity.toFixed(2),
+        })
+        .returning();
+      const partRows = await db
+        .insert(autoPlanParts)
+        .values(
+          parts.map((p, i) => ({
+            planId: row!.id,
+            partIndex: i,
+            amountRaw: p.amount.toString(),
+            minOutRaw: p.minOut.toString(),
+            lowestPrice: p.lowestPrice,
+            dueAt: new Date(p.dueAt),
+          })),
+        )
+        .returning();
+      return { row, partRows };
+    });
 
     return reply.code(201).send({
       plan: planView(row!, partRows),
@@ -455,51 +504,17 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
     }
     const parts = await db.select().from(autoPlanParts).where(eq(autoPlanParts.planId, id));
 
-    const account = await getAccount(rpcUrl, row.planAddress);
-    if (!account || account.owner !== programId.toBase58()) {
-      return reply.code(409).send({
-        error: "not_on_chain",
-        message: "The plan is not on Solana yet. Wait for the transaction to confirm.",
-      });
-    }
-    const onChain = decodePlan(account.data);
-    const matches =
-      onChain.owner.toBase58() === row.walletAddress &&
-      onChain.mint.toBase58() === row.mint &&
-      onChain.outputMint.toBase58() === row.outputMint &&
-      onChain.executor.equals(executor) &&
-      onChain.sizeLimit === BigInt(row.sizeLimitRaw) &&
-      onChain.expiresAt === Math.floor(row.expiresAt.getTime() / 1000) &&
-      onChain.parts.length === parts.length &&
-      parts.every((p) => {
-        const c = onChain.parts[p.partIndex];
-        return c && c.amount === BigInt(p.amountRaw) && c.minOut === BigInt(p.minOutRaw);
-      });
-    if (!matches) {
-      return reply.code(409).send({
-        error: "plan_mismatch",
-        message: "The plan on Solana does not match this plan. Cancel it and start again.",
-      });
-    }
-    const input = (await getTokenAccounts(rpcUrl, request.wallet)).find(
-      (a) => a.address === row.ownerInputAccount,
-    );
-    if (
-      !input ||
-      input.delegate !== row.planAddress ||
-      BigInt(input.delegatedRawAmount ?? "0") < BigInt(row.sizeLimitRaw)
-    ) {
-      return reply.code(409).send({
-        error: "no_permission",
-        message: "The permission to sell was not granted on Solana. Cancel and start again.",
-      });
-    }
+    const problem = await checkOnChain(row, parts, executor);
+    if (problem) return reply.code(409).send(problem);
 
     const now = Date.now();
-    await db
+    // Only an unsigned plan becomes active: a cancel that raced this request wins.
+    const activated = await db
       .update(autoPlans)
       .set({ status: "active", createSignature: signature, updatedAt: new Date() })
-      .where(eq(autoPlans.id, id));
+      .where(and(eq(autoPlans.id, id), eq(autoPlans.status, "awaiting_signature")))
+      .returning({ id: autoPlans.id });
+    if (activated.length === 0) return { plan: (await loadPlans(db, request.wallet, [id]))[0] };
     for (const part of parts) {
       await autoQueue.add(
         "execute-part",
@@ -541,6 +556,75 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
       transaction: tx?.transaction ?? null,
       lastValidBlockHeight: tx?.lastValidBlockHeight ?? null,
     };
+  });
+
+  /**
+   * Resume a paused plan. The liquidity it is measured against restarts from now
+   * (the wallet chose to go on at today's liquidity), and its unsold parts are
+   * scheduled again: overdue parts run now, later parts at their time.
+   */
+  app.post("/me/plans/:id/resume", async (request, reply) => {
+    const { id } = IdParams.parse(request.params);
+    const [row] = await db
+      .select()
+      .from(autoPlans)
+      .where(and(eq(autoPlans.id, id), eq(autoPlans.walletAddress, request.wallet)));
+    if (!row) return reply.code(404).send({ error: "not_found", message: "No such plan." });
+    if (row.status !== "paused") {
+      return reply
+        .code(409)
+        .send({ error: "not_paused", message: "Only a paused plan can be resumed." });
+    }
+    if (!autoQueue || !executor) {
+      return reply.code(503).send({ error: "auto_disabled", message: disabledReason });
+    }
+    if (row.expiresAt.getTime() <= Date.now()) {
+      await stopPlans([id], "expired", "The plan reached its end date.");
+      return reply.code(409).send({ error: "expired", message: "This plan has ended." });
+    }
+    const parts = await db.select().from(autoPlanParts).where(eq(autoPlanParts.planId, id));
+    const problem = await checkOnChain(row, parts, executor);
+    if (problem) return reply.code(409).send(problem);
+
+    const market = await getMarket(deps, row.mint);
+    const pools = await getAllPools(deps, row.mint);
+    const liquidity = saleLiquidityUsd(row.mint, pools.length > 0 ? pools : (market?.pools ?? []));
+    if (liquidity <= 0) {
+      return reply
+        .code(409)
+        .send({ error: "no_liquidity", message: "CoinGecko shows no pool liquidity now." });
+    }
+    const resumed = await db
+      .update(autoPlans)
+      .set({
+        status: "active",
+        statusReason: null,
+        liquidityBaselineUsd: liquidity.toFixed(2),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(autoPlans.id, id), eq(autoPlans.status, "paused")))
+      .returning({ id: autoPlans.id });
+    if (resumed.length === 0) return { plan: (await loadPlans(db, request.wallet, [id]))[0] };
+
+    const now = Date.now();
+    for (const part of parts) {
+      if (part.status !== "scheduled" && part.status !== "waiting_price") continue;
+      // A new job id: the paused run's job already finished (skipped).
+      const attempts = part.attempts + 1;
+      await db
+        .update(autoPlanParts)
+        .set({ status: "scheduled", attempts })
+        .where(and(eq(autoPlanParts.planId, id), eq(autoPlanParts.partIndex, part.partIndex)));
+      await autoQueue.add(
+        "execute-part",
+        { planId: id, partIndex: part.partIndex },
+        {
+          jobId: partJobId(id, part.partIndex, attempts),
+          delay: Math.max(0, part.dueAt.getTime() - now),
+        },
+      );
+    }
+    return { plan: (await loadPlans(db, request.wallet, [id]))[0] };
   });
 
   /** Removes the permission in one tap: revokes every plan delegate on this token's accounts. */

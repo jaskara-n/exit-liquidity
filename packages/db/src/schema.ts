@@ -87,7 +87,10 @@ export const autoPlanParts = pgTable(
     status: text("status").$type<AutoPartStatus>().notNull().default("scheduled"),
     signature: text("signature"),
     outRaw: numeric("out_raw", { precision: 39, scale: 0 }),
+    /** Runs scheduled for this part so far (each run has its own job id). */
     attempts: integer("attempts").notNull().default(0),
+    /** Runs that failed for a reason other than the price; the part fails after 5. */
+    errors: integer("errors").notNull().default(0),
     lastError: text("last_error"),
     executedAt: at("executed_at"),
   },

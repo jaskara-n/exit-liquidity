@@ -306,3 +306,57 @@ describe("auto part processor", () => {
     assert.equal((await planRow()).status, "paused");
   });
 });
+
+describe("auto part processor: errors and cancels", () => {
+  const throwing = (message: string): AutoDeps => ({
+    ...deps,
+    jupiter: {
+      ...deps.jupiter,
+      async quote() {
+        throw new Error(message);
+      },
+    },
+  });
+
+  it("schedules the part again when Jupiter or the RPC throws, instead of leaving it stuck", async () => {
+    assert.equal(await executePart(throwing("no route"), planId, 0), "retry");
+    const part = await partRow(0);
+    assert.equal(part.status, "scheduled");
+    assert.equal(part.errors, 1);
+    assert.match(part.lastError!, /no route/);
+    assert.deepEqual(queued, [`part_${planId}_0_1`]);
+  });
+
+  it("does not count waiting for the price as an error", async () => {
+    state.quoteOut = "1";
+    for (let i = 0; i < 6; i++) await executePart(deps, planId, 0);
+    const part = await partRow(0);
+    assert.equal(part.status, "waiting_price");
+    assert.equal(part.errors, 0);
+    assert.equal(part.attempts, 6);
+  });
+
+  it("fails a part after five errors and tells the wallet", async () => {
+    for (let i = 0; i < 5; i++) await executePart(throwing("rpc down"), planId, 0);
+    assert.equal((await partRow(0)).status, "failed");
+    assert.ok((await notes()).some((n) => n.kind === "plan_part_failed"));
+  });
+
+  it("does not send when the plan was cancelled while the sale was being built", async () => {
+    const cancelling: AutoDeps = {
+      ...deps,
+      jupiter: {
+        ...deps.jupiter,
+        async swapInstructions(request) {
+          await db
+            .update(schema.autoPlans)
+            .set({ status: "cancelled" })
+            .where(eq(schema.autoPlans.id, planId));
+          return deps.jupiter.swapInstructions(request);
+        },
+      },
+    };
+    assert.equal(await executePart(cancelling, planId, 0), "skipped");
+    assert.equal(state.sent.length, 0);
+  });
+});

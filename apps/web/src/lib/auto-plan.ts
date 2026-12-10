@@ -27,7 +27,7 @@ export function parsePrice(input: string): string | null {
   }
   if (!/^\d*\.?\d*$/.test(value) || value === "" || value === ".") return null;
   const [rawWhole = "", rawFraction = ""] = value.split(".");
-  if (rawFraction.length > 18) return null;
+  if (rawFraction.length > 12) return null;
   const whole = rawWhole.replace(/^0+/, "") || "0";
   const fraction = rawFraction.replace(/0+$/, "");
   if (whole === "0" && fraction === "") return null;

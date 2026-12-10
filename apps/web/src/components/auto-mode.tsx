@@ -34,6 +34,8 @@ import { useWalletSession } from "./use-wallet-session";
 
 const POLL_MS = 20_000;
 /** Plans that can still sell, or are waiting for the user's signature. */
+/** Same limit as the API. */
+const MAX_PLAN_DAYS = 90;
 const LIVE: AutoPlanStatus[] = ["awaiting_signature", "active", "paused"];
 
 const PLAN_STATUS: Record<AutoPlanStatus, { label: string; tone: string }> = {
@@ -232,6 +234,12 @@ function AutoNotice({
         <li>sell each part only at or above the lowest price per part you set;</li>
         <li>sell only until the end date you set.</li>
       </ul>
+      <p className="small">
+        The program enforces the lowest prices, the plan size and the end date. When each part sells
+        is decided by our server. If its key were ever misused, unsold parts could be sold before
+        their time, but still never below their lowest price. Cancelling in the app stops our server
+        at once; approving the closing transaction also removes the permission on Solana.
+      </p>
       <ul className="small">
         <li>You can cancel a plan or remove the permission at any time.</li>
         <li>
@@ -326,7 +334,10 @@ function PlanForm({
   const dues = firstOk && spacingHours !== null ? dueTimes(firstMs, spacingHours, count) : null;
   const lastDue = dues?.[dues.length - 1] ?? null;
   const expiresMs = expires ? new Date(expires).getTime() : NaN;
-  const expiresOk = Number.isFinite(expiresMs) && lastDue !== null && expiresMs > lastDue;
+  const expiresTooLate =
+    Number.isFinite(expiresMs) && expiresMs > Date.now() + MAX_PLAN_DAYS * 86_400_000;
+  const expiresOk =
+    Number.isFinite(expiresMs) && lastDue !== null && expiresMs > lastDue && !expiresTooLate;
 
   const parts: DraftPart[] = Array.from({ length: count }, (_, i) => {
     const priceInput = editEach ? (overrides[i] ?? priceAll) : priceAll;
@@ -517,7 +528,10 @@ function PlanForm({
             disabled={locked}
             onChange={(e) => setExpires(e.target.value)}
           />
-          {expires && lastDue !== null && !expiresOk && (
+          {expiresTooLate && (
+            <span className="error small">Plans can run for at most {MAX_PLAN_DAYS} days.</span>
+          )}
+          {expires && lastDue !== null && !expiresTooLate && !expiresOk && (
             <span className="error small">
               Must be after the last part ({formatTime(lastDue)}).
             </span>
@@ -690,6 +704,8 @@ export function PlanCard({
   const [signature, setSignature] = useState<string | null>(null);
   const status = PLAN_STATUS[plan.status];
   const canCancel = LIVE.includes(plan.status);
+  const canClose = !canCancel;
+  const canResume = plan.status === "paused";
   const canRevoke = plan.status !== "awaiting_signature" && plan.status !== "permission_removed";
 
   async function send(transaction: string, lastValidBlockHeight: number) {
@@ -715,8 +731,23 @@ export function PlanCard({
         await send(result.transaction, result.lastValidBlockHeight);
         setNote("Plan cancelled and closed on-chain.");
       } else {
-        setNote("Plan cancelled.");
+        setNote(canClose ? "Nothing is left to close on Solana." : "Plan cancelled.");
       }
+    } catch (e) {
+      setError(txError(e));
+    } finally {
+      setBusy(null);
+      onChanged();
+    }
+  }
+
+  async function resume() {
+    setError(null);
+    setNote(null);
+    setBusy("Resuming…");
+    try {
+      await api.resumePlan(plan.id);
+      setNote("Plan resumed. Pool liquidity is now measured from today.");
     } catch (e) {
       setError(txError(e));
     } finally {
@@ -857,13 +888,24 @@ export function PlanCard({
         })}
       </ol>
 
-      {(canCancel || canRevoke) && (
+      {(canCancel || canClose || canRevoke) && (
         <div className="stack">
           {canCancel && (
             <p className="faint small">
-              Cancel plan stops every remaining part right away, before you sign anything. Your
-              wallet may then ask you to approve closing the plan on-chain, which returns its
+              Cancel plan stops our server from selling right away. The plan and its permission stay
+              on Solana until you approve closing them in your wallet, which also returns the
               deposit.
+            </p>
+          )}
+          {canResume && (
+            <p className="faint small">
+              Resume sells the remaining parts again, with pool liquidity measured from now.
+            </p>
+          )}
+          {canClose && (
+            <p className="faint small">
+              Close plan removes the plan account from Solana and returns its deposit. You need this
+              before starting a new plan for {plan.symbol}.
             </p>
           )}
           {canRevoke && (
@@ -873,9 +915,19 @@ export function PlanCard({
             </p>
           )}
           <div className="auto-actions">
+            {canResume && (
+              <button className="button" disabled={busy !== null} onClick={resume}>
+                Resume plan
+              </button>
+            )}
             {canCancel && (
               <button className="button secondary" disabled={busy !== null} onClick={cancel}>
                 Cancel plan
+              </button>
+            )}
+            {canClose && (
+              <button className="button secondary" disabled={busy !== null} onClick={cancel}>
+                Close plan
               </button>
             )}
             {canRevoke && (

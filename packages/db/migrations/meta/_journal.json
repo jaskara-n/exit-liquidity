@@ -15,6 +15,13 @@
       "when": 1765468800000,
       "tag": "0001_auto_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1765555200000,
+      "tag": "0002_part_errors",
+      "breakpoints": true
     }
   ]
 }

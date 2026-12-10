@@ -377,4 +377,39 @@ describe("auto mode", () => {
     const none = await call("POST", "/me/permissions/revoke", { mint: MEME.toBase58() });
     assert.equal(none.statusCode, 404);
   });
+
+  it("resumes a paused plan only while the permission is still on Solana", async () => {
+    const { plans } = (await call("GET", "/me/auto")).json();
+    const id = plans[0].id;
+    await db
+      .update(schema.autoPlans)
+      .set({ status: "paused", statusReason: "Pool liquidity fell 40%", liquidityBaselineUsd: "1" })
+      .where(eq(schema.autoPlans.id, id));
+    await db
+      .update(schema.autoPlanParts)
+      .set({ status: "scheduled" })
+      .where(eq(schema.autoPlanParts.planId, id));
+
+    const refused = await call("POST", `/me/plans/${id}/resume`);
+    assert.equal(refused.statusCode, 409);
+    assert.equal(refused.json().error, "no_permission");
+
+    chain.delegate = PLAN.toBase58();
+    chain.delegated = "2000000000";
+    added.length = 0;
+    const ok = await call("POST", `/me/plans/${id}/resume`);
+    assert.equal(ok.statusCode, 200, ok.body);
+    const plan = ok.json().plan;
+    assert.equal(plan.status, "active");
+    assert.equal(plan.statusReason, null);
+    // Liquidity is measured from now on.
+    assert.equal(plan.liquidityBaselineUsd, 80_000);
+    assert.deepEqual(
+      added.map((a) => a.opts.jobId),
+      [`part_${id}_0_1`, `part_${id}_1_1`],
+    );
+
+    const again = await call("POST", `/me/plans/${id}/resume`);
+    assert.equal(again.statusCode, 409);
+  });
 });

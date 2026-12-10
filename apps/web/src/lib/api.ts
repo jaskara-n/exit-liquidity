@@ -132,6 +132,10 @@ export const api = {
       transaction: string | null;
       lastValidBlockHeight: number | null;
     }>(`/me/plans/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+  resumePlan: (id: string) =>
+    request<{ plan: AutoPlanView }>(`/me/plans/${encodeURIComponent(id)}/resume`, {
+      method: "POST",
+    }),
   revokePermission: (mint: string) =>
     request<{ transaction: string; lastValidBlockHeight: number; cancelledPlanIds: string[] }>(
       "/me/permissions/revoke",
