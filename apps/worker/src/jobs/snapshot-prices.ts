@@ -13,11 +13,15 @@ export async function snapshotPrices(
 
   await deps.db
     .insert(tokenPriceSnapshots)
-    .values([...prices].map(([tokenAddress, price]) => ({ tokenAddress, priceUsd: String(price) })));
+    .values(
+      [...prices].map(([tokenAddress, price]) => ({ tokenAddress, priceUsd: String(price) })),
+    );
   return prices.size;
 }
 
 export async function watchedTokenAddresses(db: Db): Promise<string[]> {
-  const rows = await db.selectDistinct({ tokenAddress: watchlistItems.tokenAddress }).from(watchlistItems);
+  const rows = await db
+    .selectDistinct({ tokenAddress: watchlistItems.tokenAddress })
+    .from(watchlistItems);
   return rows.map((r) => r.tokenAddress);
 }

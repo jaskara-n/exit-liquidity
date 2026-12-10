@@ -49,7 +49,9 @@ export function createSessions(secret: string, options: { secureCookie: boolean 
         // Expired or tampered token: fall through to 401.
       }
     }
-    return reply.code(401).send({ error: "unauthorized", message: "Connect and sign in with your wallet" });
+    return reply
+      .code(401)
+      .send({ error: "unauthorized", message: "Connect and sign in with your wallet" });
   }
 
   return { issue, clear, requireWallet };

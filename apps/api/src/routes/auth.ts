@@ -4,7 +4,11 @@ import { z } from "zod";
 
 import type { AppDeps } from "../app.ts";
 import type { Sessions } from "../auth/session.ts";
-import { createSignInRequest, SIGN_IN_TTL_SECONDS, verifyWalletSignature } from "../auth/sign-in.ts";
+import {
+  createSignInRequest,
+  SIGN_IN_TTL_SECONDS,
+  verifyWalletSignature,
+} from "../auth/sign-in.ts";
 import { getSolBalance, isSolanaAddress } from "../lib/solana.ts";
 
 const SolanaAddress = z.string().refine(isSolanaAddress, "Not a Solana address");
@@ -33,12 +37,16 @@ export const authRoutes: FastifyPluginAsync<AppDeps & { sessions: Sessions }> = 
     // GETDEL makes each nonce single-use, so a captured signature cannot be replayed.
     const pending = await redis.getdel(pendingKey(nonce));
     if (!pending) {
-      return reply.code(401).send({ error: "expired", message: "Sign-in request expired. Try again." });
+      return reply
+        .code(401)
+        .send({ error: "expired", message: "Sign-in request expired. Try again." });
     }
     const { address, message } = JSON.parse(pending) as { address: string; message: string };
 
     if (!verifyWalletSignature(address, message, signature)) {
-      return reply.code(401).send({ error: "bad_signature", message: "Signature does not match the wallet" });
+      return reply
+        .code(401)
+        .send({ error: "bad_signature", message: "Signature does not match the wallet" });
     }
 
     await db
@@ -56,10 +64,12 @@ export const authRoutes: FastifyPluginAsync<AppDeps & { sessions: Sessions }> = 
   });
 
   app.get("/me", { preHandler: sessions.requireWallet }, async (request) => {
-    const solBalance = await getSolBalance(env.SOLANA_RPC_URL, request.wallet).catch((error: unknown) => {
-      request.log.warn({ err: error }, "SOL balance lookup failed");
-      return null;
-    });
+    const solBalance = await getSolBalance(env.SOLANA_RPC_URL, request.wallet).catch(
+      (error: unknown) => {
+        request.log.warn({ err: error }, "SOL balance lookup failed");
+        return null;
+      },
+    );
     return { address: request.wallet, solBalance };
   });
 };

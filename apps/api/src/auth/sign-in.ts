@@ -43,7 +43,11 @@ export function createSignInRequest(input: {
 }
 
 /** Checks an ed25519 signature (base64) over `message` by the wallet `address` (base58). */
-export function verifyWalletSignature(address: string, message: string, signatureBase64: string): boolean {
+export function verifyWalletSignature(
+  address: string,
+  message: string,
+  signatureBase64: string,
+): boolean {
   let publicKey: Uint8Array;
   try {
     publicKey = bs58.decode(address);

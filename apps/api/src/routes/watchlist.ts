@@ -57,7 +57,9 @@ export const watchlistRoutes: FastifyPluginAsync<AppDeps & { sessions: Sessions 
     // Only tokens CoinGecko tracks can be watched: every number must come from CoinGecko.
     const token = await coingecko.getSolanaToken(tokenAddress);
     if (!token) {
-      return reply.code(404).send({ error: "not_tracked", message: "This token is not tracked by CoinGecko" });
+      return reply
+        .code(404)
+        .send({ error: "not_tracked", message: "This token is not tracked by CoinGecko" });
     }
 
     await db
@@ -79,7 +81,12 @@ export const watchlistRoutes: FastifyPluginAsync<AppDeps & { sessions: Sessions 
     const { tokenAddress } = RemoveParams.parse(request.params);
     await db
       .delete(watchlistItems)
-      .where(and(eq(watchlistItems.walletAddress, request.wallet), eq(watchlistItems.tokenAddress, tokenAddress)));
+      .where(
+        and(
+          eq(watchlistItems.walletAddress, request.wallet),
+          eq(watchlistItems.tokenAddress, tokenAddress),
+        ),
+      );
     return reply.code(204).send();
   });
 };

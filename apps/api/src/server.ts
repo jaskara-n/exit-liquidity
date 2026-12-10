@@ -9,7 +9,10 @@ const env = loadEnv();
 const { db, close: closeDb } = createDb(env.DATABASE_URL);
 const redis = createRedis(env.REDIS_URL);
 const pricesQueue = createPricesQueue(redis);
-const coingecko = createCoinGeckoClient({ apiKey: env.COINGECKO_API_KEY, plan: env.COINGECKO_API_PLAN });
+const coingecko = createCoinGeckoClient({
+  apiKey: env.COINGECKO_API_KEY,
+  plan: env.COINGECKO_API_PLAN,
+});
 
 const app = await buildApp({ env, db, redis, pricesQueue, coingecko });
 

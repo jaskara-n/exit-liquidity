@@ -15,7 +15,10 @@ import { snapshotPrices, watchedTokenAddresses } from "./jobs/snapshot-prices.ts
 const env = loadEnv();
 const { db, close: closeDb } = createDb(env.DATABASE_URL, { max: 5 });
 const connection = createRedis(env.REDIS_URL);
-const coingecko = createCoinGeckoClient({ apiKey: env.COINGECKO_API_KEY, plan: env.COINGECKO_API_PLAN });
+const coingecko = createCoinGeckoClient({
+  apiKey: env.COINGECKO_API_KEY,
+  plan: env.COINGECKO_API_PLAN,
+});
 
 // Idempotent: re-running on every start updates the schedule rather than adding a second one.
 const queue = createPricesQueue(connection);
@@ -45,7 +48,10 @@ worker.on("failed", (job, error) =>
   log("error", `${job?.name ?? "job"} failed`, { jobId: job?.id, error: error.message }),
 );
 
-log("info", "Worker started", { queue: PRICES_QUEUE, intervalMinutes: env.SNAPSHOT_INTERVAL_MINUTES });
+log("info", "Worker started", {
+  queue: PRICES_QUEUE,
+  intervalMinutes: env.SNAPSHOT_INTERVAL_MINUTES,
+});
 
 async function shutdown(signal: string) {
   log("info", "Shutting down", { signal });
