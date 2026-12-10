@@ -11,7 +11,10 @@ const WalletMultiButton = dynamic(
   { ssr: false },
 );
 
-export const NAV = [{ href: "/", label: "Value", icon: "◎" }] as const;
+export const NAV = [
+  { href: "/", label: "Value", icon: "◎" },
+  { href: "/exit", label: "Exit", icon: "⇲" },
+] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -43,7 +46,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <main className="content">{children}</main>
 
-      <nav className="tabbar" aria-label="Main">
+      <nav
+        className="tabbar"
+        aria-label="Main"
+        style={{ gridTemplateColumns: `repeat(${NAV.length}, 1fr)` }}
+      >
         {NAV.map((item) => (
           <Link key={item.href} href={item.href} className={isActive(item.href) ? "active" : ""}>
             <span className="tab-icon" aria-hidden>

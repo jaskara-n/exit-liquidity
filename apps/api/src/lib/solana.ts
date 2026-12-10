@@ -4,6 +4,7 @@ export const TOKEN_PROGRAM_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 export const TOKEN_2022_PROGRAM_ID = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 /** Wrapped SOL: native SOL is valued as this mint. */
 export const WSOL_MINT = "So11111111111111111111111111111111111111112";
+export const USDC_MINT = "EPjFWJ5vqoSJ8yWzF6mnaDcEdTMGTnPnPdgasnXWRxdt";
 
 /** True for a base58 string that decodes to a 32-byte Solana public key. */
 export function isSolanaAddress(value: string): boolean {
@@ -28,12 +29,20 @@ export async function rpc<T>(
   params: unknown[],
   timeoutMs = 10_000,
 ): Promise<T> {
-  const response = await fetch(rpcUrl, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  let response: Response;
+  try {
+    response = await fetch(rpcUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (error) {
+    // Timeouts and network failures: report as RPC unavailability, not an internal error.
+    throw new SolanaRpcError(
+      `Solana RPC ${method} unreachable: ${error instanceof Error ? error.name : "error"}`,
+    );
+  }
   if (!response.ok) throw new SolanaRpcError(`Solana RPC ${method} failed with ${response.status}`);
   const body = (await response.json()) as { result?: T; error?: { message: string } };
   if (body.error || body.result === undefined) {
@@ -113,63 +122,66 @@ function toTokenAccount(a: ParsedTokenAccount, programId: string): TokenAccount 
   };
 }
 
-export interface WalletHolding {
-  mint: string;
-  amount: number;
-  decimals: number;
-  rawAmount: string;
-  /** True for the wallet's native SOL balance. */
-  native: boolean;
+export async function getLamports(rpcUrl: string, owner: string): Promise<number> {
+  const result = await rpc<{ value: number }>(rpcUrl, "getBalance", [
+    owner,
+    { commitment: "confirmed" },
+  ]);
+  return result.value;
+}
+
+export async function getMintDecimals(rpcUrl: string, mint: string): Promise<number> {
+  const supply = await rpc<{ value: { decimals: number } }>(rpcUrl, "getTokenSupply", [mint]);
+  return supply.value.decimals;
+}
+
+export async function hasTokenAccount(
+  rpcUrl: string,
+  owner: string,
+  mint: string,
+): Promise<boolean> {
+  const result = await rpc<{ value: unknown[] }>(rpcUrl, "getTokenAccountsByOwner", [
+    owner,
+    { mint },
+    { encoding: "base64", dataSlice: { offset: 0, length: 0 } },
+  ]);
+  return result.value.length > 0;
+}
+
+export async function rentExemptLamports(rpcUrl: string, bytes: number): Promise<number> {
+  return rpc<number>(rpcUrl, "getMinimumBalanceForRentExemption", [bytes]);
 }
 
 /**
- * Fungible balances by mint: native SOL (as wrapped SOL) plus every token with a
- * non-zero balance. NFTs (0 decimals, amount 1) are skipped: they are not tokens
- * that trade in pools.
+ * The network fee Solana will charge for a serialized (unsigned) transaction,
+ * including the priority fee set by its compute-budget instructions.
  */
-export async function getWalletHoldings(rpcUrl: string, owner: string): Promise<WalletHolding[]> {
-  const [lamports, accounts] = await Promise.all([
-    rpc<{ value: number }>(rpcUrl, "getBalance", [owner, { commitment: "confirmed" }]).then(
-      (r) => r.value,
-    ),
-    getTokenAccounts(rpcUrl, owner),
+export async function getFeeForTransaction(
+  rpcUrl: string,
+  base64Transaction: string,
+): Promise<number> {
+  const message = messageFromTransaction(Buffer.from(base64Transaction, "base64"));
+  const result = await rpc<{ value: number | null }>(rpcUrl, "getFeeForMessage", [
+    message.toString("base64"),
+    { commitment: "processed" },
   ]);
-
-  const byMint = new Map<string, WalletHolding>();
-  for (const account of accounts) {
-    if (account.rawAmount === "0") continue;
-    if (account.decimals === 0 && account.rawAmount === "1") continue;
-    const existing = byMint.get(account.mint);
-    if (existing) {
-      const raw = BigInt(existing.rawAmount) + BigInt(account.rawAmount);
-      existing.rawAmount = raw.toString();
-      existing.amount += account.amount;
-    } else {
-      byMint.set(account.mint, {
-        mint: account.mint,
-        amount: account.amount,
-        decimals: account.decimals,
-        rawAmount: account.rawAmount,
-        native: false,
-      });
-    }
+  if (result.value === null) {
+    throw new SolanaRpcError("Solana RPC getFeeForMessage: blockhash expired");
   }
+  return result.value;
+}
 
-  const holdings = [...byMint.values()];
-  if (lamports > 0) {
-    const wrapped = byMint.get(WSOL_MINT);
-    if (wrapped) {
-      wrapped.amount += lamports / 1e9;
-      wrapped.rawAmount = (BigInt(wrapped.rawAmount) + BigInt(lamports)).toString();
-    } else {
-      holdings.push({
-        mint: WSOL_MINT,
-        amount: lamports / 1e9,
-        decimals: 9,
-        rawAmount: String(lamports),
-        native: true,
-      });
-    }
+/** A serialized transaction is a compact-u16 signature count, the signatures, then the message. */
+export function messageFromTransaction(tx: Uint8Array): Buffer {
+  let count = 0;
+  let shift = 0;
+  let offset = 0;
+  for (;;) {
+    const byte = tx[offset++];
+    if (byte === undefined) throw new Error("Truncated transaction");
+    count |= (byte & 0x7f) << shift;
+    if ((byte & 0x80) === 0) break;
+    shift += 7;
   }
-  return holdings;
+  return Buffer.from(tx.subarray(offset + count * 64));
 }

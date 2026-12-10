@@ -176,10 +176,17 @@ export function createCoinGeckoClient(options: CoinGeckoClientOptions): CoinGeck
 
   async function get<T>(path: string): Promise<T | null> {
     options.onRequest?.(path);
-    const response = await fetchImpl(`${baseUrl}${path}`, {
-      headers,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    let response: Response;
+    try {
+      response = await fetchImpl(`${baseUrl}${path}`, {
+        headers,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (error) {
+      // Timeout or network failure: status 0, reported to callers as "CoinGecko unavailable".
+      const reason = error instanceof Error ? error.name : "error";
+      throw new CoinGeckoError(`CoinGecko GET ${path.split("?")[0]} unreachable: ${reason}`, 0);
+    }
 
     if (response.status === 404) return null;
     if (!response.ok) {

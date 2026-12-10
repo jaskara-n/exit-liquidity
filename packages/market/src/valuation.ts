@@ -1,11 +1,13 @@
 import type { TokenMarket } from "@exit-liquidity/coingecko";
 
-import { splitAcrossPools } from "./amm.ts";
+import { liquidPools, splitAcrossPools } from "./amm.ts";
 
 export interface Holding {
   mint: string;
   /** Token amount in whole units (already divided by 10^decimals). */
   amount: number;
+  /** Part of `amount` that can be sold (frozen accounts cannot). Defaults to `amount`. */
+  sellableAmount?: number;
 }
 
 export interface ValuedHolding {
@@ -27,6 +29,8 @@ export interface ValuedHolding {
   poolCount: number;
   /** True when the token has a price but CoinGecko lists no pool with liquidity to sell into. */
   noLiquidity: boolean;
+  /** Amount held in frozen accounts, which cannot be sold. */
+  frozenAmount: number;
 }
 
 export interface WalletValuation {
@@ -39,10 +43,12 @@ export interface WalletValuation {
 export function valueHolding(holding: Holding, market: TokenMarket): ValuedHolding | null {
   if (market.priceUsd === null || market.priceUsd <= 0) return null;
   const shownValueUsd = holding.amount * market.priceUsd;
-  const pools = market.pools.filter((p) => p.reserveUsd > 0);
-  const { receiveUsd } = splitAcrossPools(shownValueUsd, pools);
+  const sellable = Math.min(holding.sellableAmount ?? holding.amount, holding.amount);
+  const sellableValueUsd = sellable * market.priceUsd;
+  const pools = liquidPools(holding.mint, market.pools);
+  const { receiveUsd } = splitAcrossPools(sellableValueUsd, pools);
   // A sale never returns more than the shown value (fees and impact only take away).
-  const ifSoldNowUsd = Math.min(receiveUsd, shownValueUsd);
+  const ifSoldNowUsd = Math.min(receiveUsd, sellableValueUsd);
   return {
     mint: holding.mint,
     name: market.name,
@@ -57,6 +63,7 @@ export function valueHolding(holding: Holding, market: TokenMarket): ValuedHoldi
     liquidityUsd: pools.reduce((s, p) => s + p.reserveUsd, 0),
     poolCount: pools.length,
     noLiquidity: pools.length === 0,
+    frozenAmount: holding.amount - sellable,
   };
 }
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  liquidPools,
   maxSaleForImpactUsd,
   roundTripReturnUsd,
   safeBuySizeUsd,
@@ -44,6 +45,24 @@ describe("constant-product sale estimates", () => {
     // The safe size returns exactly 1 - maxLoss of what was put in.
     const size = safeBuySizeUsd(50_000, 0.02);
     close(roundTripReturnUsd(size, 50_000) / size, 0.98);
+  });
+
+  it("prefers pools paid out in SOL, USDC or USDT", () => {
+    const sol = "So11111111111111111111111111111111111111112";
+    const pools = [
+      pool("vsSol", 1_000, { baseTokenAddress: "Mint", quoteTokenAddress: sol }),
+      pool("vsMeme", 9_000, { baseTokenAddress: "Mint", quoteTokenAddress: "Meme" }),
+      pool("empty", 0, { baseTokenAddress: "Mint", quoteTokenAddress: sol }),
+    ];
+    assert.deepEqual(
+      liquidPools("Mint", pools).map((p) => p.address),
+      ["vsSol"],
+    );
+    assert.deepEqual(
+      liquidPools("Mint", [pools[1]!]).map((p) => p.address),
+      ["vsMeme"],
+      "falls back when no pool pays out in a liquid token",
+    );
   });
 
   it("finds the largest sale under an impact limit", () => {

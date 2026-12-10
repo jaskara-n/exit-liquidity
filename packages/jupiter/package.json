@@ -1,0 +1,14 @@
+{
+  "name": "@exit-liquidity/jupiter",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Server-side Jupiter Swap API client: live quotes and swap transactions.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test \"src/**/*.test.ts\""
+  }
+}

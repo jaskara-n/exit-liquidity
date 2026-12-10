@@ -7,6 +7,9 @@ x-server-env: &server-env
   REDIS_URL: redis://redis:6379
   COINGECKO_API_KEY: ${COINGECKO_API_KEY:?Set COINGECKO_API_KEY in .env}
   COINGECKO_API_PLAN: ${COINGECKO_API_PLAN:-pro}
+  SOLANA_RPC_URL: ${SOLANA_RPC_URL:-https://api.mainnet-beta.solana.com}
+  JUPITER_API_URL: ${JUPITER_API_URL:-https://lite-api.jup.ag/swap/v1}
+  JUPITER_API_KEY: ${JUPITER_API_KEY:-}
 
 services:
   postgres:

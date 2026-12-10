@@ -19,6 +19,7 @@ COPY packages/coingecko/package.json packages/coingecko/
 COPY packages/db/package.json packages/db/
 COPY packages/jobs/package.json packages/jobs/
 COPY packages/market/package.json packages/market/
+COPY packages/jupiter/package.json packages/jupiter/
 RUN --mount=type=cache,target=/root/.npm \
     if [ -f package-lock.json ]; then npm ci; else npm install; fi
 

@@ -97,4 +97,100 @@ export const api = {
     request<void>(`/me/watchlist/${encodeURIComponent(tokenAddress)}`, { method: "DELETE" }),
   realValue: (address: string) =>
     request<RealValue>(`/wallets/${encodeURIComponent(address)}/real-value`),
+  exitOptions: (address: string, mint: string) =>
+    request<ExitOptionsResponse>(
+      `/wallets/${encodeURIComponent(address)}/tokens/${encodeURIComponent(mint)}/exit-options`,
+    ),
+  prepareSell: (body: {
+    wallet: string;
+    mint: string;
+    amountRaw: string;
+    receive: "USDC" | "SOL";
+    slippageBps: number;
+  }) => request<PreparedSell>("/sell/prepare", { method: "POST", body: json(body) }),
+  sendTransaction: (transaction: string) =>
+    request<{ signature: string }>("/tx/send", { method: "POST", body: json({ transaction }) }),
+  transactionStatus: (signature: string) =>
+    request<{ signature: string; status: string; error?: string }>(
+      `/tx/${encodeURIComponent(signature)}`,
+    ),
 };
+
+export interface PoolSlice {
+  poolAddress: string;
+  poolName: string;
+  dex: string | null;
+  share: number;
+  sellValueUsd: number;
+  receiveUsd: number;
+}
+
+export interface ExitOption {
+  id: string;
+  kind: "dump" | "split" | "over-time" | "slice";
+  title: string;
+  summary: string;
+  sellTokens: number;
+  receiveUsd: number;
+  vsDumpUsd: number;
+  parts: { index: number; tokens: number; afterHours: number; receiveUsd: number }[];
+  durationHours: number;
+  slices: PoolSlice[];
+}
+
+export interface ExitOptionsResponse {
+  token: {
+    address: string;
+    name: string;
+    symbol: string;
+    imageUrl: string | null;
+    priceUsd: number;
+    decimals: number;
+    liquidityUsd: number | null;
+    volume24hUsd: number | null;
+  };
+  balance: {
+    decimals: number;
+    rawAmount: string;
+    amount: number;
+    sellableRawAmount: string;
+    sellableAmount: number;
+    frozen: boolean;
+  };
+  analysis: {
+    amount: number;
+    priceUsd: number;
+    shownValueUsd: number;
+    dumpNow: ExitOption;
+    options: ExitOption[];
+    buyFlowUsdPerHour: number;
+    poolsUsed: number;
+  } | null;
+  asOf: string;
+  source: string;
+}
+
+export interface PreparedSell {
+  sell: { mint: string; symbol: string; amount: number; amountRaw: string };
+  receive: { mint: string; symbol: string; amount: number; minAmount: number; slippageBps: number };
+  jupiter: {
+    outUsd: number | null;
+    priceImpactPct: number;
+    route: { label: string; percent: number }[];
+    contextSlot: number | null;
+  };
+  coingecko: { estimateUsd: number; shownValueUsd: number; priceUsd: number };
+  differencePct: number | null;
+  warning: string | null;
+  costs: {
+    networkFeeSol: number;
+    networkFeeUsd: number | null;
+    priorityFeeSol: number;
+    accountRentSol: number;
+    accountRentUsd: number | null;
+    swapFeesUsd: number | null;
+  };
+  transaction: string;
+  lastValidBlockHeight: number;
+  source: string;
+}

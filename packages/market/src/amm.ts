@@ -18,6 +18,32 @@ export function afterFee(pool: Pick<Pool, "feePct">): number {
   return pool.feePct !== null && pool.feePct >= 0 && pool.feePct < 100 ? 1 - pool.feePct / 100 : 1;
 }
 
+/**
+ * Tokens a sale can be paid out in at face value: SOL (wrapped), USDC and USDT.
+ * A pool pairing the token with another long-tail token pays out in something
+ * that itself can't be sold at its price, so it is only used as a last resort.
+ */
+export const LIQUID_QUOTE_MINTS: ReadonlySet<string> = new Set([
+  "So11111111111111111111111111111111111111112",
+  "EPjFWJ5vqoSJ8yWzF6mnaDcEdTMGTnPnPdgasnXWRxdt",
+  "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+]);
+
+/**
+ * Pools with liquidity that pay out in SOL, USDC or USDT for `mint`. Falls back to
+ * every pool with liquidity when none does. Pools whose tokens CoinGecko didn't
+ * report are kept.
+ */
+export function liquidPools(mint: string, pools: readonly Pool[]): Pool[] {
+  const withLiquidity = pools.filter((p) => p.reserveUsd > 0);
+  const paired = withLiquidity.filter((p) => {
+    if (p.baseTokenAddress === null || p.quoteTokenAddress === null) return true;
+    const other = p.baseTokenAddress === mint ? p.quoteTokenAddress : p.baseTokenAddress;
+    return LIQUID_QUOTE_MINTS.has(other) || mint === other;
+  });
+  return paired.length > 0 ? paired : withLiquidity;
+}
+
 /** Token-side depth of a pool in USD: half of CoinGecko's `reserve_in_usd`. */
 export function poolDepthUsd(pool: Pick<Pool, "reserveUsd">): number {
   return Math.max(0, pool.reserveUsd) / 2;

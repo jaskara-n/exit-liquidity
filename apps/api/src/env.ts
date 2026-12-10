@@ -11,6 +11,10 @@ const Env = z.object({
   COINGECKO_API_PLAN: z.enum(["pro", "demo"]).default("pro"),
   SOLANA_RPC_URL: z.url(),
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
+  /** Jupiter Swap API base URL; the keyless lite host by default. */
+  JUPITER_API_URL: z.url().optional(),
+  /** Optional key from portal.jup.ag, sent as x-api-key (needed for api.jup.ag). */
+  JUPITER_API_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof Env>;
