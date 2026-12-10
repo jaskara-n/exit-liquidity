@@ -171,6 +171,33 @@ export async function accountExists(rpcUrl: string, address: string): Promise<bo
   return result.value !== null;
 }
 
+/** An account's owner program and data, or null when it doesn't exist. */
+export async function getAccount(
+  rpcUrl: string,
+  address: string,
+): Promise<{ owner: string; lamports: number; data: Buffer } | null> {
+  const result = await rpc<{
+    value: { owner: string; lamports: number; data: [string, string] } | null;
+  }>(rpcUrl, "getAccountInfo", [address, { encoding: "base64", commitment: "confirmed" }]);
+  if (!result.value) return null;
+  return {
+    owner: result.value.owner,
+    lamports: result.value.lamports,
+    data: Buffer.from(result.value.data[0], "base64"),
+  };
+}
+
+export async function getLatestBlockhash(
+  rpcUrl: string,
+): Promise<{ blockhash: string; lastValidBlockHeight: number }> {
+  const result = await rpc<{ value: { blockhash: string; lastValidBlockHeight: number } }>(
+    rpcUrl,
+    "getLatestBlockhash",
+    [{ commitment: "confirmed" }],
+  );
+  return result.value;
+}
+
 export async function rentExemptLamports(rpcUrl: string, bytes: number): Promise<number> {
   return rpc<number>(rpcUrl, "getMinimumBalanceForRentExemption", [bytes]);
 }

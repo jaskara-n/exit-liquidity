@@ -1,23 +1,117 @@
 import {
   bigint,
   index,
+  integer,
+  jsonb,
   numeric,
   pgTable,
   primaryKey,
   text,
   timestamp,
+  uuid,
   varchar,
 } from "drizzle-orm/pg-core";
 
 /** Base58 Solana addresses are 32–44 characters. */
 const solanaAddress = (name: string) => varchar(name, { length: 44 });
+const at = (name: string) => timestamp(name, { withTimezone: true });
 
 /** A connected wallet is the account: there is no other user record. */
 export const wallets = pgTable("wallets", {
   address: solanaAddress("address").primaryKey(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: at("created_at").notNull().defaultNow(),
+  lastSignInAt: at("last_sign_in_at").notNull().defaultNow(),
+  /** When the wallet accepted the "this program has not been audited" notice. */
+  autoNoticeAcceptedAt: at("auto_notice_accepted_at"),
 });
+
+export type AutoPlanStatus =
+  | "awaiting_signature"
+  | "active"
+  | "paused"
+  | "completed"
+  | "cancelled"
+  | "expired"
+  | "permission_removed";
+
+/**
+ * Auto exit plans. The on-chain Plan account (exit-guard program) holds the
+ * lowest prices and size limit; this row holds the schedule and status.
+ */
+export const autoPlans = pgTable(
+  "auto_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    walletAddress: solanaAddress("wallet_address")
+      .notNull()
+      .references(() => wallets.address, { onDelete: "cascade" }),
+    mint: solanaAddress("mint").notNull(),
+    symbol: text("symbol").notNull(),
+    decimals: integer("decimals").notNull(),
+    outputMint: solanaAddress("output_mint").notNull(),
+    planAddress: solanaAddress("plan_address").notNull(),
+    /** The token account the plan may sell from (the SPL delegate approval is on it). */
+    ownerInputAccount: solanaAddress("owner_input_account").notNull(),
+    ownerOutputAccount: solanaAddress("owner_output_account").notNull(),
+    sizeLimitRaw: numeric("size_limit_raw", { precision: 39, scale: 0 }).notNull(),
+    expiresAt: at("expires_at").notNull(),
+    status: text("status").$type<AutoPlanStatus>().notNull(),
+    statusReason: text("status_reason"),
+    /** Total pool liquidity (USD, CoinGecko) when the plan started; a 30% drop pauses it. */
+    liquidityBaselineUsd: numeric("liquidity_baseline_usd", { precision: 30, scale: 2 }).notNull(),
+    createSignature: text("create_signature"),
+    createdAt: at("created_at").notNull().defaultNow(),
+    updatedAt: at("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("auto_plans_wallet_idx").on(t.walletAddress),
+    index("auto_plans_status_idx").on(t.status),
+  ],
+);
+
+export type AutoPartStatus =
+  "scheduled" | "executing" | "done" | "waiting_price" | "failed" | "cancelled";
+
+export const autoPlanParts = pgTable(
+  "auto_plan_parts",
+  {
+    planId: uuid("plan_id")
+      .notNull()
+      .references(() => autoPlans.id, { onDelete: "cascade" }),
+    partIndex: integer("part_index").notNull(),
+    amountRaw: numeric("amount_raw", { precision: 39, scale: 0 }).notNull(),
+    minOutRaw: numeric("min_out_raw", { precision: 39, scale: 0 }).notNull(),
+    /** The user's lowest price, USDC per whole token, as typed. */
+    lowestPrice: text("lowest_price").notNull(),
+    dueAt: at("due_at").notNull(),
+    status: text("status").$type<AutoPartStatus>().notNull().default("scheduled"),
+    signature: text("signature"),
+    outRaw: numeric("out_raw", { precision: 39, scale: 0 }),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    executedAt: at("executed_at"),
+  },
+  (t) => [primaryKey({ columns: [t.planId, t.partIndex] })],
+);
+
+/** Everything the app told a wallet: plan pauses, alerts, digests. Push is sent from these. */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    walletAddress: solanaAddress("wallet_address")
+      .notNull()
+      .references(() => wallets.address, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    url: text("url"),
+    data: jsonb("data"),
+    createdAt: at("created_at").notNull().defaultNow(),
+    pushedAt: at("pushed_at"),
+  },
+  (t) => [index("notifications_wallet_created_idx").on(t.walletAddress, t.createdAt.desc())],
+);
 
 export const watchlistItems = pgTable(
   "watchlist_items",

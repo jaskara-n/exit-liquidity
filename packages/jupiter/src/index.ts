@@ -60,6 +60,13 @@ export interface SwapRequest {
   userPublicKey: string;
   /** Upper bound on the priority fee Jupiter may add, in lamports. */
   maxPriorityFeeLamports?: number;
+  /**
+   * Token account that receives the output, if not the signer's own (auto mode pays the
+   * wallet's USDC account while the executor key signs). Must already exist.
+   */
+  destinationTokenAccount?: string;
+  /** Leave SOL wrapping off when the signer is not the wallet whose SOL it would be. */
+  wrapAndUnwrapSol?: boolean;
 }
 
 export interface SwapTransaction {
@@ -136,7 +143,10 @@ export function createJupiterClient(options: JupiterClientOptions = {}): Jupiter
     return {
       quoteResponse: request.quote,
       userPublicKey: request.userPublicKey,
-      wrapAndUnwrapSol: true,
+      wrapAndUnwrapSol: request.wrapAndUnwrapSol ?? true,
+      ...(request.destinationTokenAccount
+        ? { destinationTokenAccount: request.destinationTokenAccount }
+        : {}),
       dynamicComputeUnitLimit: true,
       prioritizationFeeLamports: {
         priorityLevelWithMaxLamports: {

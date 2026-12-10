@@ -15,6 +15,13 @@ const Env = z.object({
   JUPITER_API_URL: z.url().optional(),
   /** Optional key from portal.jup.ag, sent as x-api-key (needed for api.jup.ag). */
   JUPITER_API_KEY: z.string().optional(),
+  /**
+   * Public key of the worker's executor (it signs auto-mode sales). Auto mode is off
+   * when unset. The secret key lives only in the worker's environment.
+   */
+  EXECUTOR_PUBLIC_KEY: z.string().optional(),
+  /** exit-guard program address; defaults to the program's declare_id!. */
+  EXIT_GUARD_PROGRAM_ID: z.string().optional(),
 });
 
 export type Env = z.infer<typeof Env>;

@@ -15,6 +15,7 @@ import {
 
 import { explorerTx } from "@/lib/sign-and-send";
 
+import { AutoModeSection } from "./auto-mode";
 import { ManualSell } from "./manual-sell";
 
 const SOL_MINT = "So11111111111111111111111111111111111111112";
@@ -118,6 +119,7 @@ export function ExitScreen({ wallet, mint }: { wallet: string; mint: string }) {
           )}
         </>
       )}
+      <AutoModeSection wallet={wallet} token={token} balance={balance} />
       <Attribution />
     </>
   );

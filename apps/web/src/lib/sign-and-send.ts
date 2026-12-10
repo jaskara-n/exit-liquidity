@@ -52,3 +52,4 @@ export async function signAndSend(
 }
 
 export const explorerTx = (signature: string) => `https://solscan.io/tx/${signature}`;
+export const explorerAccount = (address: string) => `https://solscan.io/account/${address}`;

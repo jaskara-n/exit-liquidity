@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { api, type Token, type WatchlistItem } from "@/lib/api";
@@ -18,6 +19,17 @@ export function Dashboard() {
         <h1>Account</h1>
       </div>
       <AccountCard session={session} />
+      {signedIn && (
+        <Link href="/plans" className="card card-link">
+          <div>
+            <h2>Auto mode plans</h2>
+            <p className="muted small">Your plans, their parts, and permission controls.</p>
+          </div>
+          <span className="chevron" aria-hidden>
+            ›
+          </span>
+        </Link>
+      )}
       <TokenLookup signedIn={signedIn} />
       {signedIn && <Watchlist key={session.address} />}
       <Attribution />

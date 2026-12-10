@@ -116,6 +116,27 @@ export const api = {
     ),
   check: (mint: string, amountUsd: number) =>
     request<TokenCheck>(`/tokens/${encodeURIComponent(mint)}/check?amount=${amountUsd}`),
+  auto: () => request<AutoMode>("/me/auto"),
+  acceptAutoNotice: () =>
+    request<{ noticeAcceptedAt: string }>("/me/auto/notice", { method: "POST" }),
+  createPlan: (body: CreatePlanBody) =>
+    request<CreatedPlan>("/me/plans", { method: "POST", body: json(body) }),
+  activatePlan: (id: string, signature: string) =>
+    request<{ plan: AutoPlanView }>(`/me/plans/${encodeURIComponent(id)}/activate`, {
+      method: "POST",
+      body: json({ signature }),
+    }),
+  cancelPlan: (id: string) =>
+    request<{
+      plan: AutoPlanView;
+      transaction: string | null;
+      lastValidBlockHeight: number | null;
+    }>(`/me/plans/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+  revokePermission: (mint: string) =>
+    request<{ transaction: string; lastValidBlockHeight: number; cancelledPlanIds: string[] }>(
+      "/me/permissions/revoke",
+      { method: "POST", body: json({ mint }) },
+    ),
   transactionStatus: (signature: string) =>
     request<{ signature: string; status: string; error?: string; blockHeight: number }>(
       `/tx/${encodeURIComponent(signature)}`,
@@ -260,4 +281,76 @@ export interface PreparedSell {
   transaction: string;
   lastValidBlockHeight: number;
   source: string;
+}
+
+export type AutoPlanStatus =
+  | "awaiting_signature"
+  | "active"
+  | "paused"
+  | "completed"
+  | "cancelled"
+  | "expired"
+  | "permission_removed";
+
+export type AutoPartStatus =
+  "scheduled" | "executing" | "done" | "waiting_price" | "failed" | "cancelled";
+
+export interface AutoPartView {
+  index: number;
+  amountRaw: string;
+  /** Decimal string, USDC per whole token. */
+  lowestPrice: string;
+  minOutRaw: string;
+  dueAt: string;
+  status: AutoPartStatus;
+  signature: string | null;
+  outRaw: string | null;
+  lastError: string | null;
+  executedAt: string | null;
+  attempts: number;
+}
+
+export interface AutoPlanView {
+  id: string;
+  mint: string;
+  symbol: string;
+  decimals: number;
+  status: AutoPlanStatus;
+  statusReason: string | null;
+  planAddress: string;
+  sizeLimitRaw: string;
+  expiresAt: string;
+  createdAt: string;
+  liquidityBaselineUsd: number;
+  soldRaw: string;
+  /** USDC raw (outputDecimals). */
+  receivedRaw: string;
+  parts: AutoPartView[];
+}
+
+export interface AutoMode {
+  enabled: boolean;
+  disabledReason: string | null;
+  programId: string;
+  executor: string | null;
+  audited: false;
+  noticeAcceptedAt: string | null;
+  outputMint: string;
+  outputSymbol: "USDC";
+  outputDecimals: number;
+  plans: AutoPlanView[];
+}
+
+export interface CreatePlanBody {
+  mint: string;
+  sizeLimitRaw: string;
+  expiresAt: string;
+  parts: { amountRaw: string; lowestPrice: string; dueAt: string }[];
+}
+
+export interface CreatedPlan {
+  plan: AutoPlanView;
+  transaction: string;
+  lastValidBlockHeight: number;
+  costs: { networkFeeLamports: number; planRentLamports: number; accountRentLamports: number };
 }

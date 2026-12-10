@@ -12,6 +12,7 @@
   "dependencies": {
     "@exit-liquidity/coingecko": "*",
     "@exit-liquidity/db": "*",
+    "@exit-liquidity/exit-guard": "*",
     "@exit-liquidity/jobs": "*",
     "@exit-liquidity/jupiter": "*",
     "@exit-liquidity/market": "*",
@@ -25,5 +26,8 @@
     "fastify": "^5.4.0",
     "jose": "^6.0.11",
     "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
   }
 }

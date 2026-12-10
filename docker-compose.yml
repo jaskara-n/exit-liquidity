@@ -10,6 +10,7 @@ x-server-env: &server-env
   SOLANA_RPC_URL: ${SOLANA_RPC_URL:-https://api.mainnet-beta.solana.com}
   JUPITER_API_URL: ${JUPITER_API_URL:-https://lite-api.jup.ag/swap/v1}
   JUPITER_API_KEY: ${JUPITER_API_KEY:-}
+  EXIT_GUARD_PROGRAM_ID: ${EXIT_GUARD_PROGRAM_ID:-}
 
 services:
   postgres:
@@ -58,6 +59,7 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
       SOLANA_RPC_URL: ${SOLANA_RPC_URL:-https://api.mainnet-beta.solana.com}
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (openssl rand -hex 32)}
+      EXECUTOR_PUBLIC_KEY: ${EXECUTOR_PUBLIC_KEY:-}
     ports:
       - "4000:4000"
     depends_on:
@@ -80,6 +82,7 @@ services:
     build: { context: ., target: worker }
     environment:
       <<: *server-env
+      EXECUTOR_SECRET_KEY: ${EXECUTOR_SECRET_KEY:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

@@ -6,15 +6,23 @@
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../../.env src/index.ts",
     "start": "node src/index.ts",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@exit-liquidity/coingecko": "*",
     "@exit-liquidity/db": "*",
+    "@exit-liquidity/exit-guard": "*",
     "@exit-liquidity/jobs": "*",
+    "@exit-liquidity/jupiter": "*",
     "@exit-liquidity/market": "*",
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.99.0",
     "bullmq": "^5.56.0",
     "drizzle-orm": "^0.44.4",
     "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
   }
 }

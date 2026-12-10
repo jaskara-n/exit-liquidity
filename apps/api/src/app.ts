@@ -3,7 +3,7 @@ import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { CoinGeckoError, type CoinGeckoClient } from "@exit-liquidity/coingecko";
 import type { Db } from "@exit-liquidity/db";
-import type { PricesQueue, Redis } from "@exit-liquidity/jobs";
+import type { AutoExitQueue, PricesQueue, Redis } from "@exit-liquidity/jobs";
 import { createJupiterClient, JupiterError, type JupiterClient } from "@exit-liquidity/jupiter";
 import Fastify from "fastify";
 import { ZodError } from "zod";
@@ -11,6 +11,7 @@ import { ZodError } from "zod";
 import { createSessions } from "./auth/session.ts";
 import type { Env } from "./env.ts";
 import { authRoutes } from "./routes/auth.ts";
+import { autoRoutes } from "./routes/auto.ts";
 import { SolanaRpcError } from "./lib/solana.ts";
 import { checkRoutes } from "./routes/check.ts";
 import { exitRoutes } from "./routes/exit.ts";
@@ -25,6 +26,8 @@ export interface AppDeps {
   db: Db;
   redis: Redis;
   pricesQueue: PricesQueue;
+  /** Auto mode schedules sales here; auto mode is off without it. */
+  autoQueue?: AutoExitQueue;
   coingecko: CoinGeckoClient;
   /** Defaults to a client built from JUPITER_API_URL / JUPITER_API_KEY. */
   jupiter?: JupiterClient;
@@ -118,6 +121,7 @@ export async function buildApp(appDeps: AppDeps) {
   await app.register(exitRoutes, deps);
   await app.register(txRoutes, deps);
   await app.register(checkRoutes, deps);
+  await app.register(autoRoutes, { ...deps, sessions });
 
   return app;
 }
