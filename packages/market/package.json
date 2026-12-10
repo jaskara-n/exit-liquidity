@@ -1,0 +1,17 @@
+{
+  "name": "@exit-liquidity/market",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure pricing math on CoinGecko pool data: sale value, exit options, round trip, safe size.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@exit-liquidity/coingecko": "*"
+  }
+}

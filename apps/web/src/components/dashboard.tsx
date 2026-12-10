@@ -1,18 +1,14 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { api, type Token, type WatchlistItem } from "@/lib/api";
 import { formatPrice, formatUsdCompact, shortAddress } from "@/lib/format";
 
+import { InstallApp } from "./pwa";
+import { Attribution } from "./ui";
 import { useWalletSession } from "./use-wallet-session";
-
-// The wallet button reads browser-only wallet state, so render it on the client only.
-const WalletMultiButton = dynamic(
-  () => import("@solana/wallet-adapter-react-ui").then((m) => m.WalletMultiButton),
-  { ssr: false },
-);
 
 export function Dashboard() {
   const session = useWalletSession();
@@ -20,16 +16,47 @@ export function Dashboard() {
 
   return (
     <>
-      <header className="header">
-        <span className="brand">Exit Liquidity</span>
-        <WalletMultiButton />
-      </header>
-
-      <main className="main">
-        <AccountCard session={session} />
-        <TokenLookup signedIn={signedIn} />
-        {signedIn && <Watchlist key={session.address} />}
-      </main>
+      <div className="page-head">
+        <h1>Account</h1>
+      </div>
+      <AccountCard session={session} />
+      {signedIn && (
+        <Link href="/alerts" className="card card-link">
+          <div>
+            <h2>Alerts</h2>
+            <p className="muted small">Push notifications, stop-losses and the daily digest.</p>
+          </div>
+          <span className="chevron" aria-hidden>
+            ›
+          </span>
+        </Link>
+      )}
+      <InstallApp />
+      {signedIn && (
+        <Link href="/plans" className="card card-link">
+          <div>
+            <h2>Auto mode plans</h2>
+            <p className="muted small">Your plans, their parts, and permission controls.</p>
+          </div>
+          <span className="chevron" aria-hidden>
+            ›
+          </span>
+        </Link>
+      )}
+      {signedIn && (
+        <Link href="/cleanup" className="card card-link">
+          <div>
+            <h2>Clean up</h2>
+            <p className="muted small">Close empty and dead token accounts to get SOL back.</p>
+          </div>
+          <span className="chevron" aria-hidden>
+            ›
+          </span>
+        </Link>
+      )}
+      <TokenLookup signedIn={signedIn} />
+      {signedIn && <Watchlist key={session.address} />}
+      <Attribution />
     </>
   );
 }
@@ -41,14 +68,16 @@ function AccountCard({ session }: { session: ReturnType<typeof useWalletSession>
     <section className="card">
       <h2>Account</h2>
       {state.status === "disconnected" && (
-        <p className="muted">Connect a Solana wallet. Your wallet is your account: no sign-up, no email.</p>
+        <p className="muted">
+          Connect a Solana wallet. Your wallet is your account: no sign-up, no email.
+        </p>
       )}
       {state.status === "checking" && <p className="muted">Checking session…</p>}
       {(state.status === "needs-sign-in" || state.status === "signing-in") && address && (
         <>
           <p className="muted">
-            Sign a message to prove you own <code>{shortAddress(address)}</code>. It is free and sends no
-            transaction.
+            Sign a message to prove you own <code>{shortAddress(address)}</code>. It is free and
+            sends no transaction.
           </p>
           <button className="button" onClick={signIn} disabled={state.status === "signing-in"}>
             {state.status === "signing-in" ? "Waiting for wallet…" : "Sign in with wallet"}
@@ -60,7 +89,9 @@ function AccountCard({ session }: { session: ReturnType<typeof useWalletSession>
           <div>
             <div className="label">Signed in as</div>
             <code>{state.me.address}</code>
-            {state.me.solBalance !== null && <div className="muted">{state.me.solBalance.toFixed(4)} SOL</div>}
+            {state.me.solBalance !== null && (
+              <div className="muted">{state.me.solBalance.toFixed(4)} SOL</div>
+            )}
           </div>
           <button className="button secondary" onClick={signOut}>
             Sign out
@@ -178,7 +209,9 @@ function Watchlist() {
   return (
     <section className="card">
       <h2>Your watchlist</h2>
-      <p className="muted">Saved under your wallet address. Prices are refreshed by the background worker.</p>
+      <p className="muted">
+        Saved under your wallet address. Prices are refreshed by the background worker.
+      </p>
       {error && <p className="error">{error}</p>}
       {items?.length === 0 && <p className="muted">Nothing yet. Look up a token and add it.</p>}
       {items && items.length > 0 && (
@@ -195,7 +228,11 @@ function Watchlist() {
               </div>
               <div className="row">
                 <span>{formatPrice(item.priceUsd)}</span>
-                <button className="link" onClick={() => remove(item.tokenAddress)} aria-label={`Remove ${item.symbol}`}>
+                <button
+                  className="link"
+                  onClick={() => remove(item.tokenAddress)}
+                  aria-label={`Remove ${item.symbol}`}
+                >
                   Remove
                 </button>
               </div>

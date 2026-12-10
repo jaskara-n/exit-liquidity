@@ -25,7 +25,9 @@ export const tokenRoutes: FastifyPluginAsync<AppDeps> = async (app, { coingecko,
     }
 
     if (!token) {
-      return reply.code(404).send({ error: "not_tracked", message: "This token is not tracked by CoinGecko" });
+      return reply
+        .code(404)
+        .send({ error: "not_tracked", message: "This token is not tracked by CoinGecko" });
     }
     return { ...token, source: "CoinGecko API" };
   });

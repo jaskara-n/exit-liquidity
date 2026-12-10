@@ -83,7 +83,10 @@ describe("createCoinGeckoClient", () => {
   });
 
   it("batches price lookups and restores case-sensitive addresses", async () => {
-    const addresses = Array.from({ length: MAX_ADDRESSES_PER_PRICE_CALL + 1 }, (_, i) => `${BONK.slice(0, -2)}${String(i).padStart(2, "0")}`);
+    const addresses = Array.from(
+      { length: MAX_ADDRESSES_PER_PRICE_CALL + 1 },
+      (_, i) => `${BONK.slice(0, -2)}${String(i).padStart(2, "0")}`,
+    );
     const { fetch, calls } = fakeFetch((url) => {
       const requested = decodeURIComponent(url.split("/token_price/")[1]!).split(",");
       return json({

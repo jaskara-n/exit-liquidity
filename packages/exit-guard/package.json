@@ -1,0 +1,19 @@
+{
+  "name": "@exit-liquidity/exit-guard",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TypeScript client for the exit-guard Anchor program: instruction builders and plan decoding.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "test:chain": "node scripts/chain-test.ts"
+  },
+  "dependencies": {
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.99.0"
+  }
+}

@@ -34,7 +34,9 @@ export function useWalletSession() {
       .me()
       .then((me) => {
         if (cancelled) return;
-        setState(me.address === address ? { status: "signed-in", me } : { status: "needs-sign-in" });
+        setState(
+          me.address === address ? { status: "signed-in", me } : { status: "needs-sign-in" },
+        );
       })
       .catch(() => !cancelled && setState({ status: "needs-sign-in" }));
     return () => {

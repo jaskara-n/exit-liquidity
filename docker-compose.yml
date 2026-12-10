@@ -7,6 +7,10 @@ x-server-env: &server-env
   REDIS_URL: redis://redis:6379
   COINGECKO_API_KEY: ${COINGECKO_API_KEY:?Set COINGECKO_API_KEY in .env}
   COINGECKO_API_PLAN: ${COINGECKO_API_PLAN:-pro}
+  SOLANA_RPC_URL: ${SOLANA_RPC_URL:-https://api.mainnet-beta.solana.com}
+  JUPITER_API_URL: ${JUPITER_API_URL:-https://lite-api.jup.ag/swap/v1}
+  JUPITER_API_KEY: ${JUPITER_API_KEY:-}
+  EXIT_GUARD_PROGRAM_ID: ${EXIT_GUARD_PROGRAM_ID:-}
 
 services:
   postgres:
@@ -55,13 +59,21 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
       SOLANA_RPC_URL: ${SOLANA_RPC_URL:-https://api.mainnet-beta.solana.com}
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (openssl rand -hex 32)}
+      EXECUTOR_PUBLIC_KEY: ${EXECUTOR_PUBLIC_KEY:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
     ports:
       - "4000:4000"
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:4000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -71,6 +83,10 @@ services:
     build: { context: ., target: worker }
     environment:
       <<: *server-env
+      EXECUTOR_SECRET_KEY: ${EXECUTOR_SECRET_KEY:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
