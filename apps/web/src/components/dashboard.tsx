@@ -43,6 +43,17 @@ export function Dashboard() {
           </span>
         </Link>
       )}
+      {signedIn && (
+        <Link href="/cleanup" className="card card-link">
+          <div>
+            <h2>Clean up</h2>
+            <p className="muted small">Close empty and dead token accounts to get SOL back.</p>
+          </div>
+          <span className="chevron" aria-hidden>
+            ›
+          </span>
+        </Link>
+      )}
       <TokenLookup signedIn={signedIn} />
       {signedIn && <Watchlist key={session.address} />}
       <Attribution />

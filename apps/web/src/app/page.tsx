@@ -1,6 +1,7 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
+import Link from "next/link";
 
 import { ConnectPrompt } from "@/components/connect-prompt";
 import { HoldingInsights } from "@/components/holding-insights";
@@ -21,6 +22,15 @@ export default function RealValuePage() {
         <>
           <RealValueView address={address} linkToExit />
           <HoldingInsights address={address} />
+          <Link href="/cleanup" className="card card-link">
+            <div>
+              <h2>Clean up</h2>
+              <p className="muted small">Close empty and dead token accounts to get SOL back.</p>
+            </div>
+            <span className="chevron" aria-hidden>
+              ›
+            </span>
+          </Link>
         </>
       ) : (
         <>

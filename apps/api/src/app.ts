@@ -15,9 +15,11 @@ import { authRoutes } from "./routes/auth.ts";
 import { autoRoutes } from "./routes/auto.ts";
 import { SolanaRpcError } from "./lib/solana.ts";
 import { checkRoutes } from "./routes/check.ts";
+import { cleanupRoutes } from "./routes/cleanup.ts";
 import { exitRoutes } from "./routes/exit.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { holdingRoutes } from "./routes/holding.ts";
+import { reportRoutes } from "./routes/report.ts";
 import { tokenRoutes } from "./routes/tokens.ts";
 import { txRoutes } from "./routes/tx.ts";
 import { walletRoutes } from "./routes/wallets.ts";
@@ -126,6 +128,8 @@ export async function buildApp(appDeps: AppDeps) {
   await app.register(autoRoutes, { ...deps, sessions });
   await app.register(holdingRoutes, { ...deps, sessions });
   await app.register(alertRoutes, { ...deps, sessions });
+  await app.register(cleanupRoutes, deps);
+  await app.register(reportRoutes, deps);
 
   return app;
 }

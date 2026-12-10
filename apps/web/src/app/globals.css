@@ -1580,3 +1580,164 @@ select.input {
     column-gap: 32px;
   }
 }
+
+/* ---------- Clean up and report card ---------- */
+
+/* Four tabs (five later) must fit a 360px phone: let each shrink and clip its label. */
+.tabbar a {
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cleanup-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px 8px;
+}
+
+.cleanup-head h2 {
+  margin: 0 0 2px;
+}
+
+.cleanup-head p {
+  margin: 0;
+}
+
+.cleanup-head .link {
+  flex: none;
+  min-height: 44px;
+}
+
+.cleanup-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cleanup-list > li {
+  border-top: 1px solid var(--border);
+}
+
+.cleanup-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  min-height: 56px;
+  cursor: pointer;
+}
+
+.cleanup-row input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+
+.cleanup-main {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cleanup-values {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.card > .cleanup-list > li {
+  padding: 10px 0;
+}
+
+.cleanup-skipped,
+.cleanup-progress {
+  display: grid;
+  gap: 2px;
+}
+
+.cleanup-progress {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.cleanup-action {
+  display: grid;
+  gap: 12px;
+}
+
+.cleanup-action .notice,
+.cleanup-action p {
+  margin: 0;
+}
+
+.report-worst {
+  margin: 14px 0 0;
+}
+
+.hour-chart {
+  margin: 18px 0 0;
+}
+
+.hour-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 96px;
+  margin-top: 8px;
+}
+
+.hour-col {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.hour-bar {
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+}
+
+.hour-bar-empty {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.hour-axis {
+  position: relative;
+  height: 18px;
+  margin-top: 4px;
+  color: var(--faint);
+  font-size: 0.7rem;
+}
+
+.hour-axis span {
+  position: absolute;
+  top: 0;
+}
+
+.sales-table td:nth-child(3),
+.sales-table td:nth-child(2) {
+  text-align: left;
+}
+
+.sales-table th:nth-child(2),
+.sales-table th:nth-child(3) {
+  text-align: left;
+}
+
+@media (min-width: 900px) {
+  .hour-bars {
+    height: 140px;
+  }
+}

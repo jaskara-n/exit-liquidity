@@ -158,6 +158,12 @@ export const api = {
       `/wallets/${encodeURIComponent(address)}/tokens/${encodeURIComponent(mint)}/exit-line`,
     ),
   valueHistory: (days = 30) => request<ValueHistory>(`/me/value-history?days=${days}`),
+  cleanup: (address: string) =>
+    request<CleanupList>(`/wallets/${encodeURIComponent(address)}/cleanup`),
+  prepareCleanup: (body: { wallet: string; accounts: string[] }) =>
+    request<PreparedCleanup>("/cleanup/prepare", { method: "POST", body: json(body) }),
+  reportCard: (address: string) =>
+    request<ReportCard>(`/wallets/${encodeURIComponent(address)}/report-card`),
   transactionStatus: (signature: string) =>
     request<{ signature: string; status: string; error?: string; blockHeight: number }>(
       `/tx/${encodeURIComponent(signature)}`,
@@ -471,5 +477,75 @@ export interface ExitLine {
 
 export interface ValueHistory {
   points: { at: string; shownUsd: number; realUsd: number }[];
+  source: "CoinGecko API";
+}
+
+export interface CleanupAccount {
+  address: string;
+  mint: string;
+  symbol: string | null;
+  programId: string;
+  amount: number;
+  rawAmount: string;
+  decimals: number;
+  rentLamports: number;
+  kind: "empty" | "dead" | "low_value";
+  shownValueUsd: number | null;
+  ifSoldNowUsd: number | null;
+  reason: string;
+}
+
+export interface CleanupList {
+  solPriceUsd: number | null;
+  accounts: CleanupAccount[];
+  skipped: { address: string; mint: string; symbol: string | null; reason: string }[];
+  totalRentLamports: number;
+  source: "CoinGecko API";
+}
+
+export interface PreparedCleanup {
+  transactions: { transaction: string; lastValidBlockHeight: number; accounts: string[] }[];
+  rentLamports: number;
+  networkFeeLamports: number;
+}
+
+export interface ReportSale {
+  signature: string;
+  at: string;
+  mint: string;
+  symbol: string;
+  amount: number;
+  receivedUsd: number;
+  receivedSymbol: string;
+  marketValueUsd: number;
+  slippageUsd: number;
+  /** Fraction, 0.034 = 3.4%. */
+  slippagePct: number;
+  priceResolution: "5m" | "1h";
+}
+
+export interface ReportCard {
+  available: boolean;
+  reason: string | null;
+  period: { from: string | null; to: string | null };
+  transactionsChecked: number;
+  sales: ReportSale[];
+  totals: {
+    sales: number;
+    soldUsd: number;
+    slippageUsd: number;
+    slippagePct: number;
+    worst: { signature: string; symbol: string; slippageUsd: number; slippagePct: number } | null;
+  };
+  habits: {
+    inOneGoPct: number;
+    inPartsPct: number;
+    afterDropCount: number;
+    afterDropPct: number;
+    medianSaleUsd: number;
+    /** 24 counts, index = UTC hour. */
+    byHourUtc: number[];
+  };
+  unpriced: number;
   source: "CoinGecko API";
 }

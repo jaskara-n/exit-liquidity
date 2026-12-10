@@ -85,6 +85,10 @@ export interface TokenAccount {
   delegate: string | null;
   delegatedRawAmount: string | null;
   isFrozen: boolean;
+  /** Wrapped SOL account: closing it returns its SOL. */
+  isNative: boolean;
+  /** Token-2022 transfer fees withheld in the account: it cannot be closed until harvested. */
+  hasWithheldFees: boolean;
 }
 
 interface ParsedTokenAccount {
@@ -98,7 +102,9 @@ interface ParsedTokenAccount {
           state: string;
           delegate?: string;
           delegatedAmount?: { amount: string };
+          isNative?: boolean;
           tokenAmount: { amount: string; decimals: number; uiAmountString: string };
+          extensions?: { extension: string; state?: { withheldAmount?: number | string } }[];
         };
       };
     };
@@ -133,6 +139,10 @@ function toTokenAccount(a: ParsedTokenAccount, programId: string): TokenAccount 
     delegate: info.delegate ?? null,
     delegatedRawAmount: info.delegatedAmount?.amount ?? null,
     isFrozen: info.state === "frozen",
+    isNative: info.isNative ?? false,
+    hasWithheldFees: (info.extensions ?? []).some(
+      (e) => e.extension === "transferFeeAmount" && Number(e.state?.withheldAmount ?? 0) > 0,
+    ),
   };
 }
 

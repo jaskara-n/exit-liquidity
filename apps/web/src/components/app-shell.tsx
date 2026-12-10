@@ -16,6 +16,7 @@ const WalletMultiButton = dynamic(
 export const NAV = [
   { href: "/", label: "Value", icon: "◎" },
   { href: "/exit", label: "Exit", icon: "⇲" },
+  { href: "/report", label: "Report", icon: "▤" },
   { href: "/check", label: "Before buying", icon: "✓" },
 ] as const;
 
