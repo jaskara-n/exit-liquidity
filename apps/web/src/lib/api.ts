@@ -47,14 +47,47 @@ export interface WatchlistItem {
   priceUpdatedAt: string | null;
 }
 
+export interface ValuedHolding {
+  mint: string;
+  name: string;
+  symbol: string;
+  imageUrl: string | null;
+  amount: number;
+  priceUsd: number;
+  shownValueUsd: number;
+  ifSoldNowUsd: number;
+  gapUsd: number;
+  gapPct: number;
+  liquidityUsd: number;
+  poolCount: number;
+  noLiquidity: boolean;
+}
+
+export interface RealValue {
+  address: string;
+  holdings: ValuedHolding[];
+  untracked: string[];
+  untrackedCount: number;
+  notCheckedCount: number;
+  totals: { shownValueUsd: number; ifSoldNowUsd: number; gapUsd: number; gapPct: number };
+  asOf: string;
+  source: string;
+}
+
 const json = (body: unknown) => JSON.stringify(body);
 
 export const api = {
   me: () => request<Me>("/me"),
   requestSignIn: (address: string) =>
-    request<{ nonce: string; message: string }>("/auth/nonce", { method: "POST", body: json({ address }) }),
+    request<{ nonce: string; message: string }>("/auth/nonce", {
+      method: "POST",
+      body: json({ address }),
+    }),
   verifySignIn: (nonce: string, signature: string) =>
-    request<{ address: string }>("/auth/verify", { method: "POST", body: json({ nonce, signature }) }),
+    request<{ address: string }>("/auth/verify", {
+      method: "POST",
+      body: json({ nonce, signature }),
+    }),
   signOut: () => request<void>("/auth/sign-out", { method: "POST" }),
   token: (address: string) => request<Token>(`/tokens/${encodeURIComponent(address)}`),
   watchlist: () => request<{ items: WatchlistItem[] }>("/me/watchlist"),
@@ -62,4 +95,6 @@ export const api = {
     request<void>("/me/watchlist", { method: "POST", body: json({ tokenAddress }) }),
   unwatch: (tokenAddress: string) =>
     request<void>(`/me/watchlist/${encodeURIComponent(tokenAddress)}`, { method: "DELETE" }),
+  realValue: (address: string) =>
+    request<RealValue>(`/wallets/${encodeURIComponent(address)}/real-value`),
 };

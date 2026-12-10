@@ -13,6 +13,7 @@
     "@exit-liquidity/coingecko": "*",
     "@exit-liquidity/db": "*",
     "@exit-liquidity/jobs": "*",
+    "@exit-liquidity/market": "*",
     "@fastify/cookie": "^11.0.2",
     "@fastify/cors": "^11.0.1",
     "bs58": "^6.0.0",

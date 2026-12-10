@@ -11,6 +11,8 @@ import type { Env } from "./env.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { tokenRoutes } from "./routes/tokens.ts";
+import { SolanaRpcError } from "./lib/solana.ts";
+import { walletRoutes } from "./routes/wallets.ts";
 import { watchlistRoutes } from "./routes/watchlist.ts";
 
 export interface AppDeps {
@@ -47,10 +49,19 @@ export async function buildApp(deps: AppDeps) {
     }
     if (error instanceof CoinGeckoError) {
       request.log.error({ status: error.status }, error.message);
-      return reply.code(502).send({ error: "upstream", message: "CoinGecko is unavailable. Try again shortly." });
+      return reply
+        .code(502)
+        .send({ error: "upstream", message: "CoinGecko is unavailable. Try again shortly." });
     }
-    if (error.statusCode && error.statusCode < 500) {
-      return reply.code(error.statusCode).send({ error: error.code, message: error.message });
+    if (error instanceof SolanaRpcError) {
+      request.log.error(error.message);
+      return reply
+        .code(502)
+        .send({ error: "upstream", message: "The Solana RPC is unavailable. Try again shortly." });
+    }
+    const e = error as { statusCode?: number; code?: string; message?: string };
+    if (e.statusCode && e.statusCode < 500) {
+      return reply.code(e.statusCode).send({ error: e.code, message: e.message });
     }
     request.log.error(error);
     return reply.code(500).send({ error: "internal_error", message: "Something went wrong" });
@@ -64,6 +75,7 @@ export async function buildApp(deps: AppDeps) {
   await app.register(authRoutes, { ...deps, sessions });
   await app.register(tokenRoutes, deps);
   await app.register(watchlistRoutes, { ...deps, sessions });
+  await app.register(walletRoutes, deps);
 
   return app;
 }
