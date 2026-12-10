@@ -34,7 +34,7 @@ const formatWhen = (iso: string) =>
     minute: "2-digit",
   });
 
-function ReportBody({ report }: { report: ReportCard }) {
+export function ReportBody({ report }: { report: ReportCard }) {
   const { totals, habits, period } = report;
 
   if (!report.available) {

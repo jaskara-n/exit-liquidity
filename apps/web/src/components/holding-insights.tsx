@@ -39,7 +39,7 @@ export function HoldingInsights({ address }: { address: string }) {
 
 /* ---------------- Risk ---------------- */
 
-function RiskCard({ risk }: { risk: Risk }) {
+export function RiskCard({ risk }: { risk: Risk }) {
   return (
     <Card className="insight">
       <div className="row">
@@ -126,7 +126,7 @@ function signedTone(v: number | null): "good" | "bad" | "muted" {
   return v === null || v === 0 ? "muted" : v > 0 ? "good" : "bad";
 }
 
-function PnlCard({ pnl }: { pnl: Pnl }) {
+export function PnlCard({ pnl }: { pnl: Pnl }) {
   return (
     <Card className="insight">
       <h2>Real profit / loss</h2>

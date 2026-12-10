@@ -1425,6 +1425,63 @@ select.input {
   overflow-x: auto;
 }
 
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+}
+
+.worst-exit {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.worst-exit:first-child {
+  border-top: 0;
+}
+
+.worst-exit .button {
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.exit-lines {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pnl-table td.sold-at {
+  white-space: normal;
+  min-width: 140px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.share-card {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.share-canvas {
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .pnl-table {
   width: 100%;
   border-collapse: collapse;

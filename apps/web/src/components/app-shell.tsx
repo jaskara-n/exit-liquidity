@@ -18,6 +18,7 @@ export const NAV = [
   { href: "/exit", label: "Exit", icon: "⇲" },
   { href: "/report", label: "Report", icon: "▤" },
   { href: "/check", label: "Before buying", icon: "✓" },
+  { href: "/explore", label: "Explore", icon: "⌕" },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {

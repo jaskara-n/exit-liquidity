@@ -164,6 +164,9 @@ export const api = {
     request<PreparedCleanup>("/cleanup/prepare", { method: "POST", body: json(body) }),
   reportCard: (address: string) =>
     request<ReportCard>(`/wallets/${encodeURIComponent(address)}/report-card`),
+  worstExits: () => request<WorstExits>("/explore/worst-exits"),
+  backtest: (mint: string, days = 30) =>
+    request<Backtest>(`/explore/backtests/${encodeURIComponent(mint)}?days=${days}`),
   transactionStatus: (signature: string) =>
     request<{ signature: string; status: string; error?: string; blockHeight: number }>(
       `/tx/${encodeURIComponent(signature)}`,
@@ -547,5 +550,62 @@ export interface ReportCard {
     byHourUtc: number[];
   };
   unpriced: number;
+  source: "CoinGecko API";
+}
+
+export interface WorstExitToken {
+  mint: string;
+  symbol: string;
+  name: string;
+  imageUrl: string | null;
+  priceUsd: number | null;
+  liquidityUsd: number;
+  volume24hUsd: number | null;
+  /** Percent, CoinGecko style: -12.3 means -12.3%. */
+  priceChange24hPct: number | null;
+  poolCount: number;
+  /** lossPct is a fraction, 0-1. */
+  exits: { sizeUsd: number; returnsUsd: number; lossPct: number }[];
+}
+
+export interface WorstExits {
+  generatedAt: string;
+  sizesUsd: number[];
+  tokens: WorstExitToken[];
+  source: "CoinGecko API";
+}
+
+export interface BacktestStrategy {
+  key: string;
+  label: string;
+  returnsUsd: number;
+  /** Fraction of positionUsd; negative = gain. */
+  lossPct: number;
+  soldAt: string[];
+}
+
+export interface BacktestDump {
+  start: string;
+  peakAt: string;
+  troughAt: string;
+  peakPrice: number;
+  troughPrice: number;
+  /** Fraction, 0.42 = 42%. */
+  dropPct: number;
+  strategies: BacktestStrategy[];
+}
+
+export interface Backtest {
+  available: boolean;
+  reason: string | null;
+  mint: string;
+  symbol: string | null;
+  pool: { address: string; name: string } | null;
+  candleSeconds: number;
+  from: string | null;
+  to: string | null;
+  positionUsd: number;
+  note: string;
+  dumps: BacktestDump[];
   source: "CoinGecko API";
 }
