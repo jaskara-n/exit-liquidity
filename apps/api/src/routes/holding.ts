@@ -33,6 +33,8 @@ const HOLDERS_TTL_SECONDS = 600;
 const TOP_HOLDERS = 100;
 /** A wallet's value is recorded at most this often from the API (the worker adds more). */
 const SNAPSHOT_EVERY_MS = 30 * 60_000;
+/** Points returned by the value history. */
+export const MAX_HISTORY_POINTS = 500;
 
 /** One value-over-time point for a wallet, with the per-token detail alerts compare against. */
 export function snapshotValues(walletAddress: string, valuation: WalletValuation) {
@@ -156,8 +158,12 @@ export const holdingRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions 
         and(eq(valueSnapshots.walletAddress, request.wallet), gte(valueSnapshots.takenAt, since)),
       )
       .orderBy(asc(valueSnapshots.takenAt));
+    // A chart needs a few hundred points at most: keep every n-th one and the latest.
+    const step = Math.ceil(points.length / MAX_HISTORY_POINTS);
+    const thinned =
+      step <= 1 ? points : points.filter((_, i) => i % step === 0 || i === points.length - 1);
     return {
-      points: points.map((p) => ({
+      points: thinned.map((p) => ({
         at: p.at.toISOString(),
         shownUsd: Number(p.shownUsd),
         realUsd: Number(p.realUsd),

@@ -21,6 +21,7 @@ import { loadEnv, parseSecretKey } from "./env.ts";
 import { executePart, watchPlans, type AutoDeps } from "./jobs/auto-exit.ts";
 import { sendPushes, watchHoldings, type PushSender } from "./jobs/holding-alerts.ts";
 import { snapshotPrices, watchedTokenAddresses } from "./jobs/snapshot-prices.ts";
+import { assertPublicEndpoint } from "./push-target.ts";
 
 const env = loadEnv();
 const { db, close: closeDb } = createDb(env.DATABASE_URL, { max: 5 });
@@ -49,7 +50,9 @@ const push: PushSender | null =
         );
         return {
           async send(subscription, payload) {
-            await webpush.sendNotification(subscription, payload, { TTL: 3_600 });
+            await assertPublicEndpoint(subscription.endpoint);
+            // A hanging endpoint must not stall the whole sequential run.
+            await webpush.sendNotification(subscription, payload, { TTL: 3_600, timeout: 10_000 });
           },
         };
       })()

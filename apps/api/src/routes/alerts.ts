@@ -14,8 +14,33 @@ import { isSolanaAddress } from "../lib/solana.ts";
 
 const MAX_STOP_LOSSES = 50;
 
+/**
+ * Push services are public HTTPS hosts on the default port. IP literals and internal
+ * names are refused here; the worker also refuses hosts that resolve to private
+ * addresses before sending.
+ */
+export function isPushEndpoint(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  const host = url.hostname.toLowerCase();
+  return (
+    url.protocol === "https:" &&
+    url.port === "" &&
+    url.username === "" &&
+    url.password === "" &&
+    host.includes(".") &&
+    !/^[\d.]+$/.test(host) &&
+    !host.startsWith("[") &&
+    !/\.(local|internal|localhost|lan|home|corp|intranet)$/.test(host)
+  );
+}
+
 const Subscription = z.object({
-  endpoint: z.url().max(2_000),
+  endpoint: z.url().max(2_000).refine(isPushEndpoint, "Not a push service endpoint"),
   keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
 });
 const Unsubscribe = z.object({ endpoint: z.url().max(2_000) });

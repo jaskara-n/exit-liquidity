@@ -48,20 +48,22 @@ export const reportRoutes: FastifyPluginAsync<RouteDeps> = async (app, deps) => 
   const rpcUrl = deps.env.SOLANA_RPC_URL;
 
   /** Price of `mint` (USD) when `at` happened: 5-minute candles, else hourly ones. */
+  // Errors from Solana or CoinGecko are not swallowed: a report missing sales because of
+  // a busy RPC or a rate limit would be wrong, and would be cached for ten minutes.
   async function marketPrice(pool: string, mint: string, at: number) {
-    const minute = await deps.coingecko
-      .getPoolOhlcv(pool, "minute", {
-        aggregate: 5,
-        beforeTimestamp: at + 300,
-        limit: 14,
-        token: mint,
-      })
-      .catch(() => []);
+    const minute = await deps.coingecko.getPoolOhlcv(pool, "minute", {
+      aggregate: 5,
+      beforeTimestamp: at + 300,
+      limit: 14,
+      token: mint,
+    });
     const fine = priceAt(minute, at, 300);
     if (fine) return { ...fine, resolution: "5m" as const };
-    const hourly = await deps.coingecko
-      .getPoolOhlcv(pool, "hour", { beforeTimestamp: at + 3_600, limit: 3, token: mint })
-      .catch(() => []);
+    const hourly = await deps.coingecko.getPoolOhlcv(pool, "hour", {
+      beforeTimestamp: at + 3_600,
+      limit: 3,
+      token: mint,
+    });
     const coarse = priceAt(hourly, at, 3_600);
     return coarse ? { ...coarse, resolution: "1h" as const } : null;
   }
@@ -77,7 +79,7 @@ export const reportRoutes: FastifyPluginAsync<RouteDeps> = async (app, deps) => 
       rpc<ParsedTransaction | null>(rpcUrl, "getTransaction", [
         signature,
         { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" },
-      ]).catch(() => null),
+      ]),
     );
     const raw = txs
       .map((tx) => (tx ? findSale(tx, wallet) : null))
@@ -94,6 +96,16 @@ export const reportRoutes: FastifyPluginAsync<RouteDeps> = async (app, deps) => 
       ]),
     ]);
     const solPool = deepestPool(QUOTE_MINTS.SOL, markets.get(QUOTE_MINTS.SOL));
+    // One SOL price lookup per 5-minute window, shared by the sales in it.
+    const solPrices = new Map<number, ReturnType<typeof marketPrice>>();
+    const solPriceAt = (at: number) => {
+      if (!solPool) return Promise.resolve(null);
+      const bucket = Math.floor(at / 300);
+      if (!solPrices.has(bucket)) {
+        solPrices.set(bucket, marketPrice(solPool.address, QUOTE_MINTS.SOL, at));
+      }
+      return solPrices.get(bucket)!;
+    };
 
     const priced = await inBatches(
       toPrice,
@@ -107,7 +119,7 @@ export const reportRoutes: FastifyPluginAsync<RouteDeps> = async (app, deps) => 
         if (!token) return null;
         let receivedUsd: number | null = null;
         if (sale.received.symbol === "SOL") {
-          const sol = solPool ? await marketPrice(solPool.address, QUOTE_MINTS.SOL, at) : null;
+          const sol = await solPriceAt(at);
           receivedUsd = sol ? sale.received.amount * sol.price : null;
         } else {
           // Stablecoins at CoinGecko's current price for them.
@@ -134,21 +146,25 @@ export const reportRoutes: FastifyPluginAsync<RouteDeps> = async (app, deps) => 
       },
     );
     const sales = priced.filter((s): s is PricedSale => s !== null);
-    const times = raw.map((s) => s.at.getTime());
+    const times = toPrice.map((s) => s.at.getTime());
+    const fetched = txs.filter((tx) => tx !== null).length;
     return {
       available: true,
       reason:
         raw.length === 0
-          ? `No token sales for SOL, USDC or USDT in this wallet's last ${ok.length} transactions.`
+          ? `No token sales for SOL, USDC or USDT in this wallet's last ${fetched} transactions.`
           : null,
       period: {
         from: times.length ? new Date(Math.min(...times)).toISOString() : null,
         to: times.length ? new Date(Math.max(...times)).toISOString() : null,
       },
-      transactionsChecked: ok.length,
+      transactionsChecked: fetched,
       sales: sales.map(({ priorHourChange: _p, ...s }) => s),
       ...summarizeSales(sales),
-      unpriced: raw.length - sales.length,
+      /** Sales checked but not priced (CoinGecko had no pool or candle for them). */
+      unpriced: toPrice.length - sales.length,
+      /** Older sales beyond the newest MAX_PRICED_SALES, not checked. */
+      notChecked: raw.length - toPrice.length,
       source: SOURCE,
     };
   }

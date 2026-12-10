@@ -143,19 +143,19 @@ export function walletRisk(
       key: "holder_concentration",
       label: "Holder concentration",
       value: Math.round(holders?.value ?? 0),
-      weightPct: WEIGHTS.holder_concentration,
+      weightPct: holders ? WEIGHTS.holder_concentration : 0,
       detail: holders
         ? `Top 10 holders own ${pct(holders.value)} of supply on average (covers ${covered(holders)} of your value).`
-        : "CoinGecko has no holder distribution for these tokens.",
+        : "CoinGecko has no holder distribution for these tokens, so this is not counted.",
     },
     {
       key: "contract",
       label: "Token contract",
       value: Math.round(contract?.value ?? 0),
-      weightPct: WEIGHTS.contract,
+      weightPct: contract ? WEIGHTS.contract : 0,
       detail: contract
         ? `Honeypot, mint and freeze checks from CoinGecko (covers ${covered(contract)} of your value).`
-        : "CoinGecko has no contract checks for these tokens.",
+        : "CoinGecko has no contract checks for these tokens, so this is not counted.",
     },
     {
       key: "portfolio_concentration",
@@ -165,7 +165,13 @@ export function walletRisk(
       detail: `Your largest holding is ${pct(largestShare)} of your shown value.`,
     },
   ];
-  const score = Math.round(factors.reduce((s, f) => s + (f.value * f.weightPct) / 100, 0));
+  // Missing data is left out rather than scored as safe: the score is the weighted
+  // average of the factors CoinGecko has data for (as for a single token).
+  const weightSum = factors.reduce((s, f) => s + f.weightPct, 0);
+  const score =
+    weightSum > 0
+      ? Math.round(factors.reduce((s, f) => s + f.value * f.weightPct, 0) / weightSum)
+      : 0;
   const tokens = held
     .map((h) => tokenRisk(h, infos.get(h.mint) ?? null))
     .sort((a, b) => b.score - a.score || b.valueUsd - a.valueUsd);

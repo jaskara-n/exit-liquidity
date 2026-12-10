@@ -4,9 +4,12 @@ export const LAMPORTS_PER_SOL = 1_000_000_000;
 /** The API accepts 1-100 addresses per prepare call. */
 export const PREPARE_BATCH_SIZE = 100;
 
-/** Empty and dead accounts start selected; low value starts unselected. */
+/**
+ * Only empty accounts start selected. Burning tokens is always the user's explicit
+ * choice: a token CoinGecko can't price may still be worth something elsewhere.
+ */
 export function defaultSelected(kind: CleanupAccount["kind"]): boolean {
-  return kind !== "low_value";
+  return kind === "empty";
 }
 
 /** A user's explicit choice wins over the default for the account's kind. */

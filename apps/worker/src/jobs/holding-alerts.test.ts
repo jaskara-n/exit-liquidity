@@ -67,6 +67,8 @@ const cg = {
   reserveUsd: 40_000,
   change1h: 0 as number | null,
   trades: [] as Trade[],
+  listed: true,
+  tradesFail: false,
 };
 const pool = (): Pool => ({
   address: "pool1",
@@ -104,9 +106,10 @@ const coingecko = {
       totalSupply: null,
       pools: [pool()],
     };
-    return new Map(addresses.includes(MEME) ? [[MEME, m]] : []);
+    return new Map(cg.listed && addresses.includes(MEME) ? [[MEME, m]] : []);
   },
   async getPoolTrades() {
+    if (cg.tradesFail) throw new Error("429 Too Many Requests");
     return cg.trades;
   },
 } as unknown as CoinGeckoClient;
@@ -136,7 +139,13 @@ after(async () => {
   await client.close();
 });
 beforeEach(async () => {
-  Object.assign(cg, { reserveUsd: 40_000, change1h: 0, trades: [] });
+  Object.assign(cg, {
+    reserveUsd: 40_000,
+    change1h: 0,
+    trades: [],
+    listed: true,
+    tradesFail: false,
+  });
   clock = new Date("2026-12-10T10:00:00Z");
   await db.delete(schema.notifications);
   await db.delete(schema.valueSnapshots);
@@ -248,5 +257,117 @@ describe("send pushes", () => {
       ["https://push.example/ok"],
     );
     assert.deepEqual(await sendPushes(deps(), push), { sent: 0 }, "not pushed twice");
+  });
+
+  it("retries a notification when every device failed for a passing reason", async () => {
+    await db.delete(schema.pushSubscriptions);
+    await db.insert(schema.pushSubscriptions).values({
+      endpoint: "https://push.example/busy",
+      walletAddress: WALLET,
+      p256dh: "k",
+      auth: "a",
+    });
+    await db.insert(schema.notifications).values({
+      walletAddress: WALLET,
+      kind: "stop_loss",
+      title: "MEME real value below $7,000",
+      body: "…",
+      url: "/exit/x",
+      data: { mint: MEME },
+      createdAt: clock,
+    });
+    let busy = true;
+    const payloads: { tag: string }[] = [];
+    const push: PushSender = {
+      async send(_sub, payload) {
+        if (busy) throw Object.assign(new Error("busy"), { statusCode: 503 });
+        payloads.push(JSON.parse(payload));
+      },
+    };
+    assert.deepEqual(await sendPushes(deps(), push), { sent: 0 });
+    busy = false;
+    assert.deepEqual(await sendPushes(deps(), push), { sent: 1 });
+    assert.equal(payloads[0]!.tag, `stop_loss:${MEME}`);
+    assert.equal((await db.select().from(schema.pushSubscriptions)).length, 1);
+  });
+});
+
+describe("watch holdings, review fixes", () => {
+  it("alerts when liquidity is drained a little at a time", async () => {
+    await watchHoldings(deps());
+    for (const [reserve, at] of [
+      [32_000, "10:15"],
+      [25_000, "10:30"],
+    ] as const) {
+      cg.reserveUsd = reserve;
+      clock = new Date(`2026-12-10T${at}:00Z`);
+      await watchHoldings(deps());
+    }
+    // 40k → 32k (−20%) → 25k (−22% from the last check, but −37.5% from the high).
+    assert.deepEqual(await kinds(), ["liquidity_pulled"]);
+  });
+
+  it("ignores value points the API recorded when comparing", async () => {
+    await watchHoldings(deps());
+    cg.reserveUsd = 20_000;
+    // The user opened their value history after the pull: an "api" point at the new level.
+    await db.insert(schema.valueSnapshots).values({
+      walletAddress: WALLET,
+      shownUsd: "10000",
+      realUsd: "5000",
+      tokens: { [MEME]: { shownUsd: 10_000, realUsd: 5_000, liquidityUsd: 20_000, priceUsd: 1 } },
+      source: "api",
+      takenAt: new Date("2026-12-10T10:10:00Z"),
+    });
+    clock = new Date("2026-12-10T10:15:00Z");
+    await watchHoldings(deps());
+    assert.deepEqual(await kinds(), ["liquidity_pulled"]);
+  });
+
+  it("sends one whale alert per token, and not for the wallet's own sales", async () => {
+    await db.update(schema.alertSettings).set({ whaleMinUsd: 5_000 });
+    const sale = (txHash: string, fromAddress: string, at: string): Trade => ({
+      txHash,
+      kind: "sell",
+      fromAddress,
+      volumeUsd: 8_000,
+      blockTimestamp: at,
+      baseTokenAmount: 8_000,
+      priceUsd: 1,
+    });
+    cg.trades = [sale("own", WALLET, "2026-12-10T09:50:00Z")];
+    await watchHoldings(deps());
+    assert.deepEqual(await kinds(), []);
+    cg.trades = [sale("w1", "whale", "2026-12-10T10:05:00Z")];
+    clock = new Date("2026-12-10T10:15:00Z");
+    await watchHoldings(deps());
+    cg.trades = [sale("w2", "whale", "2026-12-10T10:20:00Z")];
+    clock = new Date("2026-12-10T10:30:00Z");
+    await watchHoldings(deps());
+    assert.deepEqual(await kinds(), ["whale_sells"]);
+  });
+
+  it("still checks stop-losses when the trades lookup fails", async () => {
+    await db.update(schema.alertSettings).set({
+      stopLosses: [{ mint: MEME, symbol: "MEME", belowUsd: 7_000 }],
+    });
+    cg.tradesFail = true;
+    await watchHoldings(deps());
+    assert.deepEqual(await kinds(), ["stop_loss"]);
+  });
+
+  it("alerts when a held token is no longer priced at all", async () => {
+    await db.update(schema.alertSettings).set({
+      stopLosses: [{ mint: MEME, symbol: "MEME", belowUsd: 100 }],
+    });
+    await watchHoldings(deps());
+    cg.listed = false;
+    clock = new Date("2026-12-10T10:15:00Z");
+    await watchHoldings(deps());
+    assert.deepEqual(await kinds(), ["liquidity_pulled", "stop_loss"]);
+    const pulled = (await db.select().from(schema.notifications)).find(
+      (n) => n.kind === "liquidity_pulled",
+    );
+    assert.match(pulled!.body, /no longer lists a price/);
   });
 });

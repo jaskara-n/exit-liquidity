@@ -188,6 +188,11 @@ export const valueSnapshots = pgTable(
         >
       >()
       .notNull(),
+    /**
+     * "worker" for the alert watcher's own runs (what alerts compare against); "api" for
+     * points recorded when the user opens their value history.
+     */
+    source: text("source").$type<"api" | "worker">().notNull().default("api"),
     takenAt: at("taken_at").notNull().defaultNow(),
   },
   (t) => [index("value_snapshots_wallet_taken_idx").on(t.walletAddress, t.takenAt.desc())],

@@ -12,9 +12,9 @@ const account = (
 ) => ({ address, kind, rentLamports, ifSoldNowUsd });
 
 describe("selection", () => {
-  it("starts empty and dead selected, low value not", () => {
+  it("starts only empty accounts selected: burning a token is always an explicit choice", () => {
     assert.equal(defaultSelected("empty"), true);
-    assert.equal(defaultSelected("dead"), true);
+    assert.equal(defaultSelected("dead"), false);
     assert.equal(defaultSelected("low_value"), false);
   });
 
@@ -24,7 +24,7 @@ describe("selection", () => {
       ["c", true],
     ]);
     assert.equal(isSelected(account("a", "empty"), overrides), false);
-    assert.equal(isSelected(account("b", "dead"), overrides), true);
+    assert.equal(isSelected(account("b", "dead"), overrides), false);
     assert.equal(isSelected(account("c", "low_value"), overrides), true);
   });
 
@@ -35,7 +35,14 @@ describe("selection", () => {
       account("c", "low_value", 500_000, 1.25),
       account("d", "low_value", 500_000, 3),
     ];
-    const totals = selectionTotals(accounts, new Map([["c", true]]), 150);
+    const totals = selectionTotals(
+      accounts,
+      new Map([
+        ["b", true],
+        ["c", true],
+      ]),
+      150,
+    );
     assert.equal(totals.count, 3);
     assert.equal(totals.rentLamports, 3_500_000);
     assert.equal(totals.rentSol, 0.0035);

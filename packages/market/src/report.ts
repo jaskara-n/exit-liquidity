@@ -12,8 +12,6 @@ export const QUOTE_MINTS = {
   USDT: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
 } as const;
 const QUOTES = new Set<string>(Object.values(QUOTE_MINTS));
-/** Rent of a token account (165 bytes), returned when the sold-out account is closed. */
-const TOKEN_ACCOUNT_RENT_LAMPORTS = 2_039_280;
 
 interface TokenBalance {
   accountIndex: number;
@@ -70,12 +68,15 @@ export function findSale(tx: ParsedTransaction, wallet: string): RawSale | null 
   for (const b of meta.preTokenBalances ?? []) add(b, -1n);
   for (const b of meta.postTokenBalances ?? []) add(b, 1n);
 
-  // Sold-out accounts closed in the same transaction return their rent as SOL.
-  const closed = (meta.preTokenBalances ?? []).filter(
-    (pre) =>
-      pre.owner === wallet &&
-      !(meta.postTokenBalances ?? []).some((post) => post.accountIndex === pre.accountIndex),
-  ).length;
+  // Token accounts closed in the same transaction return their rent (their whole
+  // balance before closing, which varies with Token-2022 extensions) as SOL.
+  const closedRent = (meta.preTokenBalances ?? [])
+    .filter(
+      (pre) =>
+        pre.owner === wallet &&
+        !(meta.postTokenBalances ?? []).some((post) => post.accountIndex === pre.accountIndex),
+    )
+    .reduce((sum, pre) => sum + (meta.preBalances[pre.accountIndex] ?? 0), 0);
 
   const sold = [...deltas].filter(([mint, d]) => d.raw < 0n && !QUOTES.has(mint));
   if (sold.length !== 1) return null;
@@ -93,12 +94,7 @@ export function findSale(tx: ParsedTransaction, wallet: string): RawSale | null 
     if (i < 0) return null;
     const fee = i === 0 ? meta.fee : 0;
     const wsol = deltas.get(QUOTE_MINTS.SOL)?.raw ?? 0n;
-    const lamports =
-      meta.postBalances[i]! -
-      meta.preBalances[i]! +
-      fee +
-      Number(wsol) -
-      closed * TOKEN_ACCOUNT_RENT_LAMPORTS;
+    const lamports = meta.postBalances[i]! - meta.preBalances[i]! + fee + Number(wsol) - closedRent;
     if (lamports > 0) received = { symbol: "SOL", amount: lamports / 1e9 };
   }
   if (!received) return null;

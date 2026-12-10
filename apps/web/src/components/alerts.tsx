@@ -322,13 +322,13 @@ function SettingsForm({
       <div className="alert-list">
         <Toggle
           label="Liquidity pulled"
-          hint="A pool of a token you hold loses most of its liquidity."
+          hint="The pools of a token you hold lose more than 30% of their liquidity, or it is no longer priced."
           checked={draft.liquidityPulled}
           onChange={(v) => set({ liquidityPulled: v })}
         />
         <Toggle
           label="Pool moved"
-          hint="A pool's liquidity changes by at least this percent."
+          hint="The price in a token's deepest pool moves by at least this percent within an hour."
           checked={draft.poolMoved}
           onChange={(v) => set({ poolMoved: v })}
         >

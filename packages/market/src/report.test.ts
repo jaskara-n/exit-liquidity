@@ -56,9 +56,10 @@ describe("finding sales", () => {
   it("reads a token → SOL sale, adding back the fee and leaving out a closed account's rent", () => {
     const sale = findSale(
       tx({
-        preBalances: [1_000_000_000, 0],
+        // The sold-out token account (index 2) holds its rent until it is closed.
+        preBalances: [1_000_000_000, 0, 2_039_280],
         // +0.5 SOL from the swap, +rent from closing the sold-out account, −fee.
-        postBalances: [1_000_000_000 + 500_000_000 + 2_039_280 - 5_000, 0],
+        postBalances: [1_000_000_000 + 500_000_000 + 2_039_280 - 5_000, 0, 0],
         preTokenBalances: [bal(2, MEME, "5000000")],
         postTokenBalances: [],
       }),
@@ -66,6 +67,16 @@ describe("finding sales", () => {
     );
     assert.deepEqual(sale?.received, { symbol: "SOL", amount: 0.5 });
     assert.equal(sale?.amount, 5);
+  });
+
+  it("doesn't read burning and closing a Token-2022 account (larger rent) as a sale", () => {
+    const burn = tx({
+      preBalances: [1_000_000_000, 0, 2_157_600],
+      postBalances: [1_000_000_000 + 2_157_600 - 5_000, 0, 0],
+      preTokenBalances: [bal(2, MEME, "5000000")],
+      postTokenBalances: [],
+    });
+    assert.equal(findSale(burn, W), null);
   });
 
   it("ignores buys, plain transfers, failed transactions and other wallets' balances", () => {
