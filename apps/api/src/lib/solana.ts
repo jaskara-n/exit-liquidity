@@ -1,3 +1,5 @@
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { PublicKey } from "@solana/web3.js";
 import bs58 from "bs58";
 
 export const TOKEN_PROGRAM_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
@@ -5,6 +7,10 @@ export const TOKEN_2022_PROGRAM_ID = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuE
 /** Wrapped SOL: native SOL is valued as this mint. */
 export const WSOL_MINT = "So11111111111111111111111111111111111111112";
 export const USDC_MINT = "EPjFWJ5vqoSJ8yWzF6mnaDcEdTMGTnPnPdgasnXWRxdt";
+/** Size of an SPL Token account; its rent deposit is what closing it refunds. */
+export const TOKEN_ACCOUNT_BYTES = 165;
+/** Solana's base fee per signature. */
+export const LAMPORTS_PER_SIGNATURE = 5_000;
 
 /** True for a base58 string that decodes to a 32-byte Solana public key. */
 export function isSolanaAddress(value: string): boolean {
@@ -17,9 +23,13 @@ export function isSolanaAddress(value: string): boolean {
 }
 
 export class SolanaRpcError extends Error {
-  constructor(message: string) {
+  /** The JSON-RPC error message when the node answered with an error (e.g. a failed preflight). */
+  readonly rpcMessage: string | null;
+
+  constructor(message: string, rpcMessage: string | null = null) {
     super(message);
     this.name = "SolanaRpcError";
+    this.rpcMessage = rpcMessage;
   }
 }
 
@@ -45,9 +55,13 @@ export async function rpc<T>(
   }
   if (!response.ok) throw new SolanaRpcError(`Solana RPC ${method} failed with ${response.status}`);
   const body = (await response.json()) as { result?: T; error?: { message: string } };
-  if (body.error || body.result === undefined) {
-    throw new SolanaRpcError(`Solana RPC ${method} error: ${body.error?.message ?? "no result"}`);
+  if (body.error) {
+    throw new SolanaRpcError(
+      `Solana RPC ${method} error: ${body.error.message}`,
+      body.error.message,
+    );
   }
+  if (body.result === undefined) throw new SolanaRpcError(`Solana RPC ${method}: no result`);
   return body.result;
 }
 
@@ -135,17 +149,26 @@ export async function getMintDecimals(rpcUrl: string, mint: string): Promise<num
   return supply.value.decimals;
 }
 
-export async function hasTokenAccount(
-  rpcUrl: string,
+/** Address of the wallet's associated token account for a mint (where swaps deliver tokens). */
+export function associatedTokenAddress(
   owner: string,
   mint: string,
-): Promise<boolean> {
-  const result = await rpc<{ value: unknown[] }>(rpcUrl, "getTokenAccountsByOwner", [
-    owner,
-    { mint },
-    { encoding: "base64", dataSlice: { offset: 0, length: 0 } },
+  programId: string = TOKEN_PROGRAM_ID,
+): string {
+  return getAssociatedTokenAddressSync(
+    new PublicKey(mint),
+    new PublicKey(owner),
+    true,
+    new PublicKey(programId),
+  ).toBase58();
+}
+
+export async function accountExists(rpcUrl: string, address: string): Promise<boolean> {
+  const result = await rpc<{ value: unknown }>(rpcUrl, "getAccountInfo", [
+    address,
+    { encoding: "base64", dataSlice: { offset: 0, length: 0 }, commitment: "confirmed" },
   ]);
-  return result.value.length > 0;
+  return result.value !== null;
 }
 
 export async function rentExemptLamports(rpcUrl: string, bytes: number): Promise<number> {

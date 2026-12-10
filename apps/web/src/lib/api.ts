@@ -117,7 +117,7 @@ export const api = {
   check: (mint: string, amountUsd: number) =>
     request<TokenCheck>(`/tokens/${encodeURIComponent(mint)}/check?amount=${amountUsd}`),
   transactionStatus: (signature: string) =>
-    request<{ signature: string; status: string; error?: string }>(
+    request<{ signature: string; status: string; error?: string; blockHeight: number }>(
       `/tx/${encodeURIComponent(signature)}`,
     ),
 };

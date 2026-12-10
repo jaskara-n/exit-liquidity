@@ -70,7 +70,12 @@ export async function buildApp(appDeps: AppDeps) {
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError) {
-      return reply.code(400).send({ error: "bad_request", issues: error.issues });
+      const first = error.issues[0];
+      return reply.code(400).send({
+        error: "bad_request",
+        message: first ? `${first.path.join(".") || "request"}: ${first.message}` : "Bad request",
+        issues: error.issues,
+      });
     }
     if (error instanceof CoinGeckoError) {
       request.log.error({ status: error.status }, error.message);

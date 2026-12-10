@@ -8,11 +8,13 @@ import { cached } from "../lib/cache.ts";
 import { getMarket, getMarkets, MARKET_TTL_SECONDS } from "../lib/markets.ts";
 import { getTokenBalance } from "../lib/balances.ts";
 import {
+  accountExists,
+  associatedTokenAddress,
   getFeeForTransaction,
   getMintDecimals,
-  hasTokenAccount,
   isSolanaAddress,
   rentExemptLamports,
+  TOKEN_ACCOUNT_BYTES,
   USDC_MINT,
   WSOL_MINT,
 } from "../lib/solana.ts";
@@ -122,10 +124,13 @@ export const exitRoutes: FastifyPluginAsync<RouteDeps> = async (app, deps) => {
         getMarkets(deps, [...new Set([outputMint, WSOL_MINT, ...fees.keys()])]),
         getAllPools(deps, body.mint),
         getFeeForTransaction(rpcUrl, swap.swapTransaction),
+        // Jupiter delivers USDC to the associated account and creates it when missing.
         outputMint === WSOL_MINT
           ? Promise.resolve(false)
-          : hasTokenAccount(rpcUrl, body.wallet, outputMint).then((has) => !has),
-        rentExemptLamports(rpcUrl, 165),
+          : accountExists(rpcUrl, associatedTokenAddress(body.wallet, outputMint)).then(
+              (exists) => !exists,
+            ),
+        rentExemptLamports(rpcUrl, TOKEN_ACCOUNT_BYTES),
       ]);
 
     const amount = Number(body.amountRaw) / 10 ** balance.decimals;

@@ -5,6 +5,8 @@
  */
 
 export const DEFAULT_JUPITER_API_URL = "https://lite-api.jup.ag/swap/v1";
+/** Most priority fee a sale may add (0.001 SOL), so the user's worst-case cost is known. */
+export const MAX_PRIORITY_FEE_LAMPORTS = 1_000_000;
 
 export interface JupiterClientOptions {
   /** e.g. https://lite-api.jup.ag/swap/v1 (no key) or https://api.jup.ag/swap/v1 (with key). */
@@ -138,7 +140,7 @@ export function createJupiterClient(options: JupiterClientOptions = {}): Jupiter
       dynamicComputeUnitLimit: true,
       prioritizationFeeLamports: {
         priorityLevelWithMaxLamports: {
-          maxLamports: request.maxPriorityFeeLamports ?? 1_000_000,
+          maxLamports: request.maxPriorityFeeLamports ?? MAX_PRIORITY_FEE_LAMPORTS,
           priorityLevel: "high",
         },
       },

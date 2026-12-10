@@ -22,11 +22,14 @@ const rpc = await fakeRpc((method, params) => {
   rpcCalls.push({ method, params });
   switch (method) {
     case "getTokenAccountsByOwner": {
-      const filter = params[1] as { programId?: string; mint?: string };
-      if (filter.mint === USDC) return { value: [] }; // no USDC account yet
+      const filter = params[1] as { programId?: string };
       if (filter.programId?.startsWith("Tokenz")) return { value: [] };
       return { value: [tokenAccount(MEME, "5000000000", 6)] }; // 5,000 MEME
     }
+    case "getAccountInfo":
+      return { value: null }; // no USDC associated account yet
+    case "getBalance":
+      return { value: 10_000_000 }; // 0.01 SOL
     case "getTokenSupply":
       return { value: { decimals: 6 } };
     case "getFeeForMessage":
@@ -207,6 +210,33 @@ describe("exit options and manual sell", () => {
       payload: { wallet: WALLET, mint: MEME, amountRaw: "1000000000" },
     });
     assert.equal(response.json().warning, null);
+    await a.close();
+  });
+
+  it("keeps enough SOL for fees and deposits when selling SOL", async () => {
+    const a = await app(jupiterReturning("1").client);
+    const response = await a.inject({
+      method: "GET",
+      url: `/wallets/${WALLET}/tokens/${SOL}/exit-options`,
+    });
+    const { balance } = response.json();
+    // 0.01 SOL − (2 × 2,039,280 deposits + 5,000 fee + 1,000,000 priority cap).
+    assert.equal(
+      balance.sellableRawAmount,
+      String(10_000_000 - (2 * 2_039_280 + 5_000 + 1_000_000)),
+    );
+    await a.close();
+  });
+
+  it("explains validation errors", async () => {
+    const a = await app(jupiterReturning("1").client);
+    const response = await a.inject({
+      method: "POST",
+      url: "/sell/prepare",
+      payload: { wallet: WALLET, mint: MEME, amountRaw: "1.5" },
+    });
+    assert.equal(response.statusCode, 400);
+    assert.match(response.json().message, /amountRaw: Amount must be a positive integer/);
     await a.close();
   });
 

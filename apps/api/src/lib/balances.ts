@@ -1,4 +1,14 @@
-import { getLamports, getMintDecimals, getTokenAccounts, WSOL_MINT } from "./solana.ts";
+import { MAX_PRIORITY_FEE_LAMPORTS } from "@exit-liquidity/jupiter";
+
+import {
+  getLamports,
+  getMintDecimals,
+  getTokenAccounts,
+  LAMPORTS_PER_SIGNATURE,
+  rentExemptLamports,
+  TOKEN_ACCOUNT_BYTES,
+  WSOL_MINT,
+} from "./solana.ts";
 
 export interface WalletHolding {
   mint: string;
@@ -83,14 +93,21 @@ export async function getTokenBalance(
   mint: string,
 ): Promise<TokenBalance> {
   if (mint === WSOL_MINT) {
-    const lamports = await getLamports(rpcUrl, owner);
+    const [lamports, rent] = await Promise.all([
+      getLamports(rpcUrl, owner),
+      rentExemptLamports(rpcUrl, TOKEN_ACCOUNT_BYTES),
+    ]);
+    // Keep enough SOL to pay for the sale itself: two token-account deposits
+    // (temporary wSOL + a new output account), the signature fee and the priority fee cap.
+    const reserve = 2 * rent + LAMPORTS_PER_SIGNATURE + MAX_PRIORITY_FEE_LAMPORTS;
+    const sellable = Math.max(0, lamports - reserve);
     return {
       mint,
       decimals: 9,
       rawAmount: String(lamports),
       amount: lamports / 1e9,
-      sellableRawAmount: String(lamports),
-      sellableAmount: lamports / 1e9,
+      sellableRawAmount: String(sellable),
+      sellableAmount: sellable / 1e9,
       frozen: false,
     };
   }

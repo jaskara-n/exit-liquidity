@@ -1,6 +1,15 @@
-/** "12.5" with 6 decimals -> "12500000". Exact string math: no floating point. Null when invalid. */
+/**
+ * "12.5" with 6 decimals -> "12500000". Exact string math: no floating point.
+ * A single comma with no dot is read as the decimal mark ("1,5" = 1.5), since phones
+ * in many locales show a comma key; anything else with commas is rejected rather than
+ * guessed. Null when invalid.
+ */
 export function toRawAmount(input: string, decimals: number): string | null {
-  const value = input.trim().replace(/,/g, "");
+  let value = input.trim().replace(/\s/g, "");
+  if (value.includes(",")) {
+    if (value.includes(".") || value.split(",").length > 2) return null;
+    value = value.replace(",", ".");
+  }
   if (!/^\d*\.?\d*$/.test(value) || value === "" || value === ".") return null;
   const [whole = "", fraction = ""] = value.split(".");
   if (fraction.length > decimals) return null;

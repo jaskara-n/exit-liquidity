@@ -14,30 +14,41 @@ function encode(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+export class SaleExpiredError extends Error {
+  constructor() {
+    super("The sale expired without landing on Solana. Nothing was sold: it is safe to try again.");
+    this.name = "SaleExpiredError";
+  }
+}
+
 /**
  * Asks the user's wallet to approve the transaction, relays the signed bytes to
- * Solana through our API, and waits until it is confirmed or fails.
+ * Solana through our API, and keeps re-sending the same bytes until it confirms,
+ * fails, or its blockhash expires (after which it can never land, so a retry
+ * cannot sell twice).
  */
 export async function signAndSend(
   base64: string,
+  lastValidBlockHeight: number,
   signTransaction: SignTransaction,
   onStatus: (status: string, signature?: string) => void,
 ): Promise<string> {
   onStatus("Waiting for your wallet…");
-  const signed = await signTransaction(decodeTransaction(base64));
+  const signed = encode((await signTransaction(decodeTransaction(base64))).serialize());
   onStatus("Sending to Solana…");
-  const { signature } = await api.sendTransaction(encode(signed.serialize()));
+  const { signature } = await api.sendTransaction(signed);
   onStatus("Confirming on Solana…", signature);
 
-  const deadline = Date.now() + 90_000;
-  while (Date.now() < deadline) {
+  for (let attempt = 1; ; attempt++) {
     await new Promise((r) => setTimeout(r, 2_000));
     const status = await api.transactionStatus(signature).catch(() => null);
     if (!status) continue;
-    if (status.status === "failed") throw new Error(`Transaction failed on-chain: ${status.error}`);
+    if (status.status === "failed") throw new Error(`The sale failed on-chain: ${status.error}`);
     if (status.status === "confirmed" || status.status === "finalized") return signature;
+    if (status.blockHeight > lastValidBlockHeight) throw new SaleExpiredError();
+    // Validators drop transactions under load; re-sending the same signed bytes is safe.
+    if (attempt % 2 === 0) await api.sendTransaction(signed).catch(() => undefined);
   }
-  throw new Error("Not confirmed within 90 seconds. Check the explorer link before trying again.");
 }
 
 export const explorerTx = (signature: string) => `https://solscan.io/tx/${signature}`;
