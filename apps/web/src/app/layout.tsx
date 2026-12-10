@@ -9,6 +9,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Exit Liquidity",
   description: "See what your Solana tokens are really worth if you sell now.",
+  icons: { apple: "/icons/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Exit Liquidity", statusBarStyle: "black-translucent" },
 };
 

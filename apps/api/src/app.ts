@@ -10,12 +10,14 @@ import { ZodError } from "zod";
 
 import { createSessions } from "./auth/session.ts";
 import type { Env } from "./env.ts";
+import { alertRoutes } from "./routes/alerts.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { autoRoutes } from "./routes/auto.ts";
 import { SolanaRpcError } from "./lib/solana.ts";
 import { checkRoutes } from "./routes/check.ts";
 import { exitRoutes } from "./routes/exit.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { holdingRoutes } from "./routes/holding.ts";
 import { tokenRoutes } from "./routes/tokens.ts";
 import { txRoutes } from "./routes/tx.ts";
 import { walletRoutes } from "./routes/wallets.ts";
@@ -58,7 +60,7 @@ export async function buildApp(appDeps: AppDeps) {
   await app.register(cors, {
     origin: deps.env.WEB_ORIGIN,
     credentials: true,
-    methods: ["GET", "HEAD", "POST", "DELETE"],
+    methods: ["GET", "HEAD", "POST", "PUT", "DELETE"],
   });
   await app.register(cookie);
   // Public routes call CoinGecko, Jupiter and the RPC on the caller's behalf, so bound
@@ -122,6 +124,8 @@ export async function buildApp(appDeps: AppDeps) {
   await app.register(txRoutes, deps);
   await app.register(checkRoutes, deps);
   await app.register(autoRoutes, { ...deps, sessions });
+  await app.register(holdingRoutes, { ...deps, sessions });
+  await app.register(alertRoutes, { ...deps, sessions });
 
   return app;
 }

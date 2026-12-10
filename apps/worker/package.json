@@ -16,13 +16,16 @@
     "@exit-liquidity/jobs": "*",
     "@exit-liquidity/jupiter": "*",
     "@exit-liquidity/market": "*",
+    "@exit-liquidity/solana": "*",
     "@solana/spl-token": "^0.4.15",
     "@solana/web3.js": "^1.99.0",
     "bullmq": "^5.56.0",
     "drizzle-orm": "^0.44.4",
+    "web-push": "^3.6.7",
     "zod": "^4.0.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.3"
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/web-push": "^3.6.4"
   }
 }

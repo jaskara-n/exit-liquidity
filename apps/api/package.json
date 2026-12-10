@@ -16,6 +16,7 @@
     "@exit-liquidity/jobs": "*",
     "@exit-liquidity/jupiter": "*",
     "@exit-liquidity/market": "*",
+    "@exit-liquidity/solana": "*",
     "@fastify/cookie": "^11.0.2",
     "@fastify/cors": "^11.0.1",
     "@fastify/rate-limit": "^10.3.0",

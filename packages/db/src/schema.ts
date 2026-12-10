@@ -1,5 +1,6 @@
 import {
   bigint,
+  boolean,
   index,
   integer,
   jsonb,
@@ -128,6 +129,81 @@ export const watchlistItems = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.walletAddress, t.tokenAddress] })],
+);
+
+/** Browser push endpoints (Web Push) for a wallet's devices. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    endpoint: text("endpoint").primaryKey(),
+    walletAddress: solanaAddress("wallet_address")
+      .notNull()
+      .references(() => wallets.address, { onDelete: "cascade" }),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("push_subscriptions_wallet_idx").on(t.walletAddress)],
+);
+
+export interface StopLoss {
+  mint: string;
+  symbol: string;
+  /** Alert when the token's real value ("if you sold now") falls below this. */
+  belowUsd: number;
+}
+
+/** Which alerts a wallet wants. A row exists once the wallet saved its settings. */
+export const alertSettings = pgTable("alert_settings", {
+  walletAddress: solanaAddress("wallet_address")
+    .primaryKey()
+    .references(() => wallets.address, { onDelete: "cascade" }),
+  liquidityPulled: boolean("liquidity_pulled").notNull().default(true),
+  poolMoved: boolean("pool_moved").notNull().default(true),
+  poolMovePct: integer("pool_move_pct").notNull().default(25),
+  whaleSells: boolean("whale_sells").notNull().default(true),
+  whaleMinUsd: integer("whale_min_usd").notNull().default(5_000),
+  dailyDigest: boolean("daily_digest").notNull().default(true),
+  digestHourUtc: integer("digest_hour_utc").notNull().default(13),
+  stopLosses: jsonb("stop_losses").$type<StopLoss[]>().notNull().default([]),
+  updatedAt: at("updated_at").notNull().defaultNow(),
+});
+
+/** Shown value vs real value ("if you sold now") of a wallet over time, from CoinGecko. */
+export const valueSnapshots = pgTable(
+  "value_snapshots",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    walletAddress: solanaAddress("wallet_address")
+      .notNull()
+      .references(() => wallets.address, { onDelete: "cascade" }),
+    shownUsd: numeric("shown_usd", { precision: 30, scale: 2 }).notNull(),
+    realUsd: numeric("real_usd", { precision: 30, scale: 2 }).notNull(),
+    /** Per token: { mint: { shownUsd, realUsd, liquidityUsd, priceUsd } }. */
+    tokens: jsonb("tokens")
+      .$type<
+        Record<
+          string,
+          { shownUsd: number; realUsd: number; liquidityUsd: number; priceUsd: number }
+        >
+      >()
+      .notNull(),
+    takenAt: at("taken_at").notNull().defaultNow(),
+  },
+  (t) => [index("value_snapshots_wallet_taken_idx").on(t.walletAddress, t.takenAt.desc())],
+);
+
+/** When an alert last fired, so the same event is not pushed again every run. */
+export const alertMarks = pgTable(
+  "alert_marks",
+  {
+    walletAddress: solanaAddress("wallet_address")
+      .notNull()
+      .references(() => wallets.address, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    firedAt: at("fired_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.walletAddress, t.key] })],
 );
 
 /** CoinGecko prices recorded by the worker. */

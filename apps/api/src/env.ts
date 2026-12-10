@@ -22,6 +22,8 @@ const Env = z.object({
   EXECUTOR_PUBLIC_KEY: z.string().optional(),
   /** exit-guard program address; defaults to the program's declare_id!. */
   EXIT_GUARD_PROGRAM_ID: z.string().optional(),
+  /** Web Push (VAPID) public key browsers subscribe with; push alerts are off when unset. */
+  VAPID_PUBLIC_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof Env>;

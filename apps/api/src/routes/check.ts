@@ -43,7 +43,10 @@ async function coinById(deps: RouteDeps, id: string): Promise<Coin | null> {
   return cached(deps.redis, `cg:coin:${id}`, INFO_TTL_SECONDS, () => deps.coingecko.getCoin(id));
 }
 
-async function tokenInfo(deps: RouteDeps, mint: string): Promise<TokenInfo | null> {
+export async function tokenInfo(
+  deps: Pick<RouteDeps, "redis" | "coingecko">,
+  mint: string,
+): Promise<TokenInfo | null> {
   return cached(deps.redis, `cg:info:${mint}`, INFO_TTL_SECONDS, () =>
     deps.coingecko.getTokenInfo(mint),
   );

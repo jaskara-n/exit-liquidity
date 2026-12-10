@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, type Token, type WatchlistItem } from "@/lib/api";
 import { formatPrice, formatUsdCompact, shortAddress } from "@/lib/format";
 
+import { InstallApp } from "./pwa";
 import { Attribution } from "./ui";
 import { useWalletSession } from "./use-wallet-session";
 
@@ -19,6 +20,18 @@ export function Dashboard() {
         <h1>Account</h1>
       </div>
       <AccountCard session={session} />
+      {signedIn && (
+        <Link href="/alerts" className="card card-link">
+          <div>
+            <h2>Alerts</h2>
+            <p className="muted small">Push notifications, stop-losses and the daily digest.</p>
+          </div>
+          <span className="chevron" aria-hidden>
+            ›
+          </span>
+        </Link>
+      )}
+      <InstallApp />
       {signedIn && (
         <Link href="/plans" className="card card-link">
           <div>

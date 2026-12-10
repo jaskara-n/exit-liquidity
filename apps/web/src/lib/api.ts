@@ -141,6 +141,23 @@ export const api = {
       "/me/permissions/revoke",
       { method: "POST", body: json({ mint }) },
     ),
+  pushPublicKey: () => request<{ publicKey: string | null }>("/push/public-key"),
+  savePushSubscription: (body: PushSubscriptionBody) =>
+    request<{ ok: true }>("/me/push/subscriptions", { method: "POST", body: json(body) }),
+  deletePushSubscription: (endpoint: string) =>
+    request<void>("/me/push/subscriptions", { method: "DELETE", body: json({ endpoint }) }),
+  alerts: () => request<AlertSettings>("/me/alerts"),
+  saveAlerts: (settings: AlertSettings) =>
+    request<AlertSettings>("/me/alerts", { method: "PUT", body: json(settings) }),
+  notifications: (limit = 50) =>
+    request<{ items: NotificationItem[] }>(`/me/notifications?limit=${limit}`),
+  insights: (address: string) =>
+    request<WalletInsights>(`/wallets/${encodeURIComponent(address)}/insights`),
+  exitLine: (address: string, mint: string) =>
+    request<ExitLine>(
+      `/wallets/${encodeURIComponent(address)}/tokens/${encodeURIComponent(mint)}/exit-line`,
+    ),
+  valueHistory: (days = 30) => request<ValueHistory>(`/me/value-history?days=${days}`),
   transactionStatus: (signature: string) =>
     request<{ signature: string; status: string; error?: string; blockHeight: number }>(
       `/tx/${encodeURIComponent(signature)}`,
@@ -357,4 +374,102 @@ export interface CreatedPlan {
   transaction: string;
   lastValidBlockHeight: number;
   costs: { networkFeeLamports: number; planRentLamports: number; accountRentLamports: number };
+}
+
+export interface PushSubscriptionBody {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+export interface StopLoss {
+  mint: string;
+  symbol: string;
+  belowUsd: number;
+}
+
+export interface AlertSettings {
+  liquidityPulled: boolean;
+  poolMoved: boolean;
+  poolMovePct: number;
+  whaleSells: boolean;
+  whaleMinUsd: number;
+  dailyDigest: boolean;
+  /** 0-23, UTC. */
+  digestHourUtc: number;
+  stopLosses: StopLoss[];
+}
+
+export interface NotificationItem {
+  id: number;
+  kind: string;
+  title: string;
+  body: string;
+  url: string | null;
+  createdAt: string;
+  pushedAt: string | null;
+}
+
+export interface RiskFactor {
+  key: string;
+  label: string;
+  /** 0-100. */
+  value: number;
+  weightPct: number;
+  detail: string;
+}
+
+export interface Risk {
+  /** 0-100, higher is riskier. */
+  score: number;
+  level: "low" | "medium" | "high";
+  factors: RiskFactor[];
+  tokens: { mint: string; symbol: string; score: number; valueUsd: number; reasons: string[] }[];
+}
+
+export interface PnlToken {
+  mint: string;
+  symbol: string;
+  costBasisUsd: number;
+  realizedUsd: number;
+  shownValueUsd: number;
+  realValueUsd: number;
+  shownPnlUsd: number;
+  realPnlUsd: number;
+}
+
+export interface Pnl {
+  available: boolean;
+  reason: string | null;
+  realizedUsd: number | null;
+  shownUnrealizedUsd: number | null;
+  realUnrealizedUsd: number | null;
+  tokens: PnlToken[];
+}
+
+export interface WalletInsights {
+  risk: Risk;
+  pnl: Pnl;
+  asOf: string;
+  source: "CoinGecko API";
+}
+
+export interface ExitLine {
+  available: boolean;
+  reason: string | null;
+  rank: number | null;
+  holdersChecked: number;
+  aheadCount: number;
+  aheadAmount: number;
+  aheadValueUsd: number;
+  yourAmount: number;
+  yourValueUsd: number;
+  poolLiquidityUsd: number;
+  ifAheadSellFirst: { yourReceiveUsd: number; poolLeftUsd: number } | null;
+  distribution: { label: string; percent: number }[];
+  source: "CoinGecko API";
+}
+
+export interface ValueHistory {
+  points: { at: string; shownUsd: number; realUsd: number }[];
+  source: "CoinGecko API";
 }

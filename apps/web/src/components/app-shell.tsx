@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { PwaSetup } from "./pwa";
+
 // The wallet button reads browser-only wallet state, so render it on the client only.
 const WalletMultiButton = dynamic(
   () => import("@solana/wallet-adapter-react-ui").then((m) => m.WalletMultiButton),
@@ -38,13 +40,25 @@ export function AppShell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="topbar-actions">
-          <Link href="/account" className="icon-button" aria-label="Account and alerts">
+          <Link href="/alerts" className="icon-button" aria-label="Alerts">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <path
+                d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 2 6.5H4c.5-1 2-2.5 2-6.5Zm4 9.5a2 2 0 0 0 4 0"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </Link>
+          <Link href="/account" className="icon-button" aria-label="Account">
             ⚙
           </Link>
           <WalletMultiButton />
         </div>
       </header>
 
+      <PwaSetup />
       <main className="content">{children}</main>
 
       <nav

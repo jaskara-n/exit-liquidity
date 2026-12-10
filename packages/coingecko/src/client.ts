@@ -25,6 +25,14 @@ import {
   type TopTrader,
   type Trade,
 } from "./onchain.ts";
+import {
+  mapWalletPnl,
+  mapWalletTrade,
+  type RawWalletPnlAttributes,
+  type RawWalletTradeAttributes,
+  type WalletPnl,
+  type WalletTrade,
+} from "./wallet.ts";
 
 export type CoinGeckoPlan = "pro" | "demo";
 
@@ -72,8 +80,18 @@ export interface CoinGeckoClient {
     options?: { aggregate?: number; beforeTimestamp?: number; limit?: number; token?: string },
   ): Promise<Candle[]>;
   getTokenInfo(address: string): Promise<TokenInfo | null>;
-  /** Null when the plan or token has no holder data. */
-  getTopHolders(address: string): Promise<TopHolder[] | null>;
+  /** The largest holders (default 10, or "max"). Null when the plan or token has no holder data. */
+  getTopHolders(address: string, holders?: number | "max"): Promise<TopHolder[] | null>;
+  /**
+   * A wallet's profit and loss per token on Solana. Null when the plan does not include
+   * wallet endpoints or CoinGecko has no Solana data for the wallet.
+   */
+  getWalletPnl(address: string): Promise<WalletPnl | null>;
+  /** A wallet's Solana trades, newest first (up to `pages` pages of 300). Null when unavailable. */
+  getWalletTrades(
+    address: string,
+    options?: { token?: string; pages?: number },
+  ): Promise<WalletTrade[] | null>;
   /** Null when the plan or token has no trader data. */
   getTopTraders(address: string): Promise<TopTrader[] | null>;
   /** Pools on Solana matching a name, ticker or address, with their base and quote tokens. */
@@ -200,15 +218,16 @@ export function createCoinGeckoClient(options: CoinGeckoClientOptions): CoinGeck
   }
 
   /** Paid-only endpoints answer 401/403 on lower plans: report "no data" instead of failing. */
-  async function getOptional<T>(path: string): Promise<T | null> {
+  async function getOptional<T>(path: string, missing = [401, 403]): Promise<T | null> {
     try {
       return await get<T>(path);
     } catch (error) {
-      if (error instanceof CoinGeckoError && (error.status === 401 || error.status === 403))
-        return null;
+      if (error instanceof CoinGeckoError && missing.includes(error.status)) return null;
       throw error;
     }
   }
+  /** Wallet endpoints also answer 400/404/422 for networks or wallets they do not cover. */
+  const WALLET_MISSING = [400, 401, 403, 404, 422];
 
   function batches(addresses: readonly string[]): string[][] {
     const out: string[][] = [];
@@ -345,7 +364,7 @@ export function createCoinGeckoClient(options: CoinGeckoClientOptions): CoinGeck
       return body ? mapTokenInfo(body.data) : null;
     },
 
-    async getTopHolders(address) {
+    async getTopHolders(address, holders = 10) {
       const body = await getOptional<{
         data: {
           attributes: {
@@ -358,7 +377,9 @@ export function createCoinGeckoClient(options: CoinGeckoClientOptions): CoinGeck
             }[];
           };
         };
-      }>(`/onchain/networks/solana/tokens/${encodeURIComponent(address)}/top_holders`);
+      }>(
+        `/onchain/networks/solana/tokens/${encodeURIComponent(address)}/top_holders?holders=${holders}`,
+      );
       if (!body) return null;
       return body.data.attributes.holders.map((h) => ({
         rank: h.rank,
@@ -367,6 +388,36 @@ export function createCoinGeckoClient(options: CoinGeckoClientOptions): CoinGeck
         percentage: toNumber(h.percentage),
         valueUsd: toNumber(h.value),
       }));
+    },
+
+    async getWalletPnl(address) {
+      const body = await getOptional<{ data: { attributes: RawWalletPnlAttributes } }>(
+        `/onchain/wallets/${encodeURIComponent(address)}/pnl?networks=solana&per_page=300`,
+        WALLET_MISSING,
+      );
+      return body?.data?.attributes ? mapWalletPnl(body.data.attributes) : null;
+    },
+
+    async getWalletTrades(address, opts = {}) {
+      const trades: WalletTrade[] = [];
+      let cursor: string | null = null;
+      for (let page = 0; page < (opts.pages ?? 1); page++) {
+        const params = new URLSearchParams({ per_page: "300" });
+        if (opts.token) params.set("token", opts.token);
+        if (cursor) params.set("cursor", cursor);
+        const body: {
+          data: JsonApiResource<RawWalletTradeAttributes>[];
+          meta?: { next_cursor?: string | null };
+        } | null = await getOptional(
+          `/onchain/networks/solana/wallets/${encodeURIComponent(address)}/trades?${params}`,
+          WALLET_MISSING,
+        );
+        if (!body) return page === 0 ? null : trades;
+        trades.push(...body.data.map(mapWalletTrade));
+        cursor = body.meta?.next_cursor ?? null;
+        if (!cursor) break;
+      }
+      return trades;
     },
 
     async getTopTraders(address) {

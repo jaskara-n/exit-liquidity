@@ -21,6 +21,7 @@ COPY packages/jobs/package.json packages/jobs/
 COPY packages/market/package.json packages/market/
 COPY packages/jupiter/package.json packages/jupiter/
 COPY packages/exit-guard/package.json packages/exit-guard/
+COPY packages/solana/package.json packages/solana/
 RUN --mount=type=cache,target=/root/.npm \
     if [ -f package-lock.json ]; then npm ci; else npm install; fi
 

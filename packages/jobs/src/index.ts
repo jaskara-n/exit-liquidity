@@ -12,6 +12,10 @@ export const PRICES_QUEUE = "token-prices";
 export interface PricesJobs {
   "snapshot-token": { tokenAddress: string };
   "snapshot-watchlists": Record<string, never>;
+  /** Values every wallet with alerts on and writes its alerts (CoinGecko, no webhooks). */
+  "watch-holdings": Record<string, never>;
+  /** Delivers new notifications by Web Push. */
+  "send-pushes": Record<string, never>;
 }
 
 export type PricesJobName = keyof PricesJobs;

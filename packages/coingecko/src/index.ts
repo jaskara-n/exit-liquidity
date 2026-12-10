@@ -9,3 +9,4 @@ export {
   type SolanaToken,
 } from "./client.ts";
 export * from "./onchain.ts";
+export * from "./wallet.ts";

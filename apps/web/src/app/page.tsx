@@ -3,6 +3,7 @@
 import { useWallet } from "@solana/wallet-adapter-react";
 
 import { ConnectPrompt } from "@/components/connect-prompt";
+import { HoldingInsights } from "@/components/holding-insights";
 import { RealValueView } from "@/components/real-value";
 import { Attribution } from "@/components/ui";
 
@@ -17,7 +18,10 @@ export default function RealValuePage() {
         <p className="muted">What your wallet shows vs what you would get if you sold now.</p>
       </div>
       {address ? (
-        <RealValueView address={address} linkToExit />
+        <>
+          <RealValueView address={address} linkToExit />
+          <HoldingInsights address={address} />
+        </>
       ) : (
         <>
           <ConnectPrompt title="Don't be exit liquidity">

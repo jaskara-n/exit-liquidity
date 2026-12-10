@@ -19,6 +19,13 @@ const Env = z.object({
   EXIT_GUARD_PROGRAM_ID: z.string().optional(),
   /** How often active plans are checked for pulled liquidity and expiry. */
   AUTO_WATCH_INTERVAL_MINUTES: z.coerce.number().int().positive().default(5),
+  /** How often wallets with alerts on are checked. */
+  HOLDING_WATCH_INTERVAL_MINUTES: z.coerce.number().int().positive().default(15),
+  /** Web Push (VAPID) keys; push is off when unset. Generate with: npx web-push generate-vapid-keys */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  /** Contact for push services, e.g. mailto:you@example.com or your site URL. */
+  VAPID_SUBJECT: z.string().optional(),
 });
 
 export type Env = z.infer<typeof Env>;

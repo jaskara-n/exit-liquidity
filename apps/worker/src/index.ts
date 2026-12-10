@@ -15,9 +15,11 @@ import {
 import { createJupiterClient } from "@exit-liquidity/jupiter";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { Worker } from "bullmq";
+import webpush from "web-push";
 
 import { loadEnv, parseSecretKey } from "./env.ts";
 import { executePart, watchPlans, type AutoDeps } from "./jobs/auto-exit.ts";
+import { sendPushes, watchHoldings, type PushSender } from "./jobs/holding-alerts.ts";
 import { snapshotPrices, watchedTokenAddresses } from "./jobs/snapshot-prices.ts";
 
 const env = loadEnv();
@@ -36,7 +38,39 @@ await queue.upsertJobScheduler(
   { name: "snapshot-watchlists", data: {} },
 );
 
-const worker = new Worker<PricesJobs[PricesJobName], number, PricesJobName>(
+// Alerts while holding: needs an RPC for balances; pushes need the VAPID keys.
+const push: PushSender | null =
+  env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
+    ? (() => {
+        webpush.setVapidDetails(
+          env.VAPID_SUBJECT || "mailto:alerts@example.invalid",
+          env.VAPID_PUBLIC_KEY,
+          env.VAPID_PRIVATE_KEY,
+        );
+        return {
+          async send(subscription, payload) {
+            await webpush.sendNotification(subscription, payload, { TTL: 3_600 });
+          },
+        };
+      })()
+    : null;
+if (env.SOLANA_RPC_URL) {
+  await queue.upsertJobScheduler(
+    "watch-holdings",
+    { every: env.HOLDING_WATCH_INTERVAL_MINUTES * 60_000 },
+    { name: "watch-holdings", data: {} },
+  );
+}
+if (push) {
+  await queue.upsertJobScheduler(
+    "send-pushes",
+    { every: 60_000 },
+    { name: "send-pushes", data: {} },
+  );
+}
+log("info", "Alerts", { watching: Boolean(env.SOLANA_RPC_URL), push: Boolean(push) });
+
+const worker = new Worker<PricesJobs[PricesJobName], unknown, PricesJobName>(
   PRICES_QUEUE,
   async (job) => {
     switch (job.name) {
@@ -46,6 +80,11 @@ const worker = new Worker<PricesJobs[PricesJobName], number, PricesJobName>(
       }
       case "snapshot-watchlists":
         return snapshotPrices({ db, coingecko }, await watchedTokenAddresses(db));
+      case "watch-holdings":
+        if (!env.SOLANA_RPC_URL) return null;
+        return watchHoldings({ db, coingecko, rpcUrl: env.SOLANA_RPC_URL, log });
+      case "send-pushes":
+        return push ? sendPushes({ db, log }, push) : null;
     }
   },
   { connection, concurrency: 2 },
