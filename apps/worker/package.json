@@ -1,0 +1,19 @@
+{
+  "name": "@exit-liquidity/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=../../.env src/index.ts",
+    "start": "node src/index.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@exit-liquidity/coingecko": "*",
+    "@exit-liquidity/db": "*",
+    "@exit-liquidity/jobs": "*",
+    "bullmq": "^5.56.0",
+    "drizzle-orm": "^0.44.4",
+    "zod": "^4.0.0"
+  }
+}

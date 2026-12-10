@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build output
+.next/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Anchor / Rust
+anchor/target/
+anchor/.anchor/
+anchor/test-ledger/
+
+# Environment: only .env.example is committed
+.env
+.env.*
+!.env.example
+
+# Logs and OS files
+*.log
+npm-debug.log*
+.DS_Store
+
+# Editors
+.idea/
+.vscode/*
+!.vscode/extensions.json

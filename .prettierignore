@@ -1,0 +1,4 @@
+package-lock.json
+packages/db/migrations/meta
+anchor/target
+.next
