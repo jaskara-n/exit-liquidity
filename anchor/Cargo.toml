@@ -2,10 +2,21 @@
 members = ["programs/*"]
 resolver = "2"
 
+# Size-focused release profile. A deployed program's rent deposit grows with its .so size
+# (about 6,960 lamports per byte), so a smaller binary costs less to deploy.
+# Measured with `anchor build` (platform-tools v1.57):
+#   before (opt-level 3, unwind):  259,168 bytes
+#   opt-level "s":                 232,296 bytes
+#   opt-level "z":                 224,320 bytes
+#   opt-level "z" + panic abort:   222,616 bytes  <- used (-36,552 bytes, -14.1%)
 [profile.release]
+opt-level = "z"
 overflow-checks = true
 lto = "fat"
 codegen-units = 1
+panic = "abort"
+debug = false
+incremental = false
 
 [profile.release.build-override]
 opt-level = 3

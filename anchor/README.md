@@ -28,6 +28,15 @@ cargo test -p exit-guard --lib         # 8 host tests (parts validation, price c
 anchor build                           # or: cargo build-sbf (in programs/exit-guard)
 ```
 
+The release profile in `anchor/Cargo.toml` is tuned for size, because a deployed program's rent deposit grows with its `.so` size (about 6,960 lamports per byte). Measured with `anchor build` on platform-tools v1.57:
+
+| Settings                                  | `exit_guard.so` |
+| ----------------------------------------- | --------------- |
+| Before: `opt-level = 3`, unwind           | 259,168 bytes   |
+| `opt-level = "z"`, `panic = "abort"`, LTO | 222,616 bytes   |
+
+That is 36,552 bytes smaller (-14.1%), roughly 0.25 SOL less rent on deploy.
+
 On-chain test against a local validator. It creates throwaway mints, and the "swap" is a plain USDC transfer:
 
 ```bash
