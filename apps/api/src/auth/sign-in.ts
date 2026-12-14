@@ -18,6 +18,8 @@ export interface SignInRequest {
 export function createSignInRequest(input: {
   address: string;
   webOrigin: string;
+  /** The app's cluster (from SOLANA_NETWORK), shown as the message's Chain ID. */
+  chainId?: string;
   now?: Date;
 }): SignInRequest {
   const now = input.now ?? new Date();
@@ -33,7 +35,7 @@ export function createSignInRequest(input: {
     "",
     `URI: ${origin.origin}`,
     "Version: 1",
-    "Chain ID: mainnet",
+    ...(input.chainId ? [`Chain ID: ${input.chainId}`] : []),
     `Nonce: ${nonce}`,
     `Issued At: ${now.toISOString()}`,
     `Expiration Time: ${expiresAt.toISOString()}`,

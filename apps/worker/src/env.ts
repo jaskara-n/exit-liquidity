@@ -1,3 +1,4 @@
+import { SOLANA_NETWORKS } from "@exit-liquidity/solana";
 import { z } from "zod";
 
 const Env = z.object({
@@ -6,7 +7,8 @@ const Env = z.object({
   COINGECKO_API_KEY: z.string().min(1, "COINGECKO_API_KEY is required"),
   COINGECKO_API_PLAN: z.enum(["pro", "demo"]).default("pro"),
   SNAPSHOT_INTERVAL_MINUTES: z.coerce.number().int().positive().default(5),
-  /** Needed for auto mode (it sends the sales). */
+  /** The app's cluster (e.g. mainnet-beta) and its RPC: balances for alerts. */
+  SOLANA_NETWORK: z.enum(SOLANA_NETWORKS),
   SOLANA_RPC_URL: z.url().optional(),
   JUPITER_API_URL: z.url().optional(),
   JUPITER_API_KEY: z.string().optional(),
@@ -16,7 +18,15 @@ const Env = z.object({
    * tokens anywhere the exit-guard program does not allow. Auto mode is off when unset.
    */
   EXECUTOR_SECRET_KEY: z.string().optional(),
+  /**
+   * The exit-guard program's cluster, RPC and address. Auto mode sends part sales here and is
+   * off when EXIT_GUARD_PROGRAM_ID is empty. Cluster and RPC default to the app's.
+   */
+  EXIT_GUARD_NETWORK: z.enum(SOLANA_NETWORKS).optional(),
+  EXIT_GUARD_RPC_URL: z.url().optional(),
   EXIT_GUARD_PROGRAM_ID: z.string().optional(),
+  /** Token parts are sold into on the guard's cluster; USDC when empty. */
+  EXIT_GUARD_OUTPUT_MINT: z.string().optional(),
   /** How often active plans are checked for pulled liquidity and expiry. */
   AUTO_WATCH_INTERVAL_MINUTES: z.coerce.number().int().positive().default(5),
   /** How often wallets with alerts on are checked. */

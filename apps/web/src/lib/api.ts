@@ -108,8 +108,12 @@ export const api = {
     receive: "USDC" | "SOL";
     slippageBps: number;
   }) => request<PreparedSell>("/sell/prepare", { method: "POST", body: json(body) }),
-  sendTransaction: (transaction: string) =>
-    request<{ signature: string }>("/tx/send", { method: "POST", body: json({ transaction }) }),
+  /** "guard" relays to the exit-guard program's cluster (auto-mode plans), "app" to the app's. */
+  sendTransaction: (transaction: string, network: TxNetwork = "app") =>
+    request<{ signature: string }>("/tx/send", {
+      method: "POST",
+      body: json({ transaction, network }),
+    }),
   search: (q: string) =>
     request<{ query: string; results: SearchResult[]; source: string }>(
       `/search?q=${encodeURIComponent(q)}`,
@@ -167,9 +171,9 @@ export const api = {
   worstExits: () => request<WorstExits>("/explore/worst-exits"),
   backtest: (mint: string, days = 30) =>
     request<Backtest>(`/explore/backtests/${encodeURIComponent(mint)}?days=${days}`),
-  transactionStatus: (signature: string) =>
+  transactionStatus: (signature: string, network: TxNetwork = "app") =>
     request<{ signature: string; status: string; error?: string; blockHeight: number }>(
-      `/tx/${encodeURIComponent(signature)}`,
+      `/tx/${encodeURIComponent(signature)}?network=${network}`,
     ),
 };
 
@@ -361,7 +365,10 @@ export interface AutoPlanView {
 export interface AutoMode {
   enabled: boolean;
   disabledReason: string | null;
-  programId: string;
+  /** The exit-guard program's cluster, from the API's EXIT_GUARD_NETWORK. */
+  network: string | null;
+  /** Null when the API has no EXIT_GUARD_PROGRAM_ID. */
+  programId: string | null;
   executor: string | null;
   audited: false;
   noticeAcceptedAt: string | null;
@@ -609,3 +616,6 @@ export interface Backtest {
   dumps: BacktestDump[];
   source: "CoinGecko API";
 }
+
+/** Which cluster a transaction goes to: the app's, or the exit-guard program's. */
+export type TxNetwork = "app" | "guard";

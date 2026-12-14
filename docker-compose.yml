@@ -7,10 +7,14 @@ x-server-env: &server-env
   REDIS_URL: redis://redis:6379
   COINGECKO_API_KEY: ${COINGECKO_API_KEY:?Set COINGECKO_API_KEY in .env}
   COINGECKO_API_PLAN: ${COINGECKO_API_PLAN:-pro}
-  SOLANA_RPC_URL: ${SOLANA_RPC_URL:-https://api.mainnet-beta.solana.com}
+  SOLANA_NETWORK: ${SOLANA_NETWORK:?Set SOLANA_NETWORK in .env}
+  SOLANA_RPC_URL: ${SOLANA_RPC_URL:?Set SOLANA_RPC_URL in .env}
   JUPITER_API_URL: ${JUPITER_API_URL:-https://lite-api.jup.ag/swap/v1}
   JUPITER_API_KEY: ${JUPITER_API_KEY:-}
+  EXIT_GUARD_NETWORK: ${EXIT_GUARD_NETWORK:-}
+  EXIT_GUARD_RPC_URL: ${EXIT_GUARD_RPC_URL:-}
   EXIT_GUARD_PROGRAM_ID: ${EXIT_GUARD_PROGRAM_ID:-}
+  EXIT_GUARD_OUTPUT_MINT: ${EXIT_GUARD_OUTPUT_MINT:-}
 
 services:
   postgres:
@@ -57,7 +61,6 @@ services:
       <<: *server-env
       PORT: 4000
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
-      SOLANA_RPC_URL: ${SOLANA_RPC_URL:-https://api.mainnet-beta.solana.com}
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (openssl rand -hex 32)}
       EXECUTOR_PUBLIC_KEY: ${EXECUTOR_PUBLIC_KEY:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
@@ -98,7 +101,11 @@ services:
       target: web
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
-        NEXT_PUBLIC_SOLANA_RPC_URL: ${NEXT_PUBLIC_SOLANA_RPC_URL:-https://api.mainnet-beta.solana.com}
+        NEXT_PUBLIC_SOLANA_NETWORK: ${NEXT_PUBLIC_SOLANA_NETWORK:?Set NEXT_PUBLIC_SOLANA_NETWORK in .env}
+        NEXT_PUBLIC_SOLANA_RPC_URL: ${NEXT_PUBLIC_SOLANA_RPC_URL:?Set NEXT_PUBLIC_SOLANA_RPC_URL in .env}
+        NEXT_PUBLIC_EXIT_GUARD_NETWORK: ${NEXT_PUBLIC_EXIT_GUARD_NETWORK:-}
+        NEXT_PUBLIC_EXIT_GUARD_RPC_URL: ${NEXT_PUBLIC_EXIT_GUARD_RPC_URL:-}
+        NEXT_PUBLIC_EXIT_GUARD_PROGRAM_ID: ${NEXT_PUBLIC_EXIT_GUARD_PROGRAM_ID:-}
     ports:
       - "3000:3000"
     depends_on:

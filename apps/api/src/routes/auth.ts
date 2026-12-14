@@ -9,7 +9,7 @@ import {
   SIGN_IN_TTL_SECONDS,
   verifyWalletSignature,
 } from "../auth/sign-in.ts";
-import { getSolBalance, isSolanaAddress } from "../lib/solana.ts";
+import { getSolBalance, isSolanaAddress, networkLabel } from "../lib/solana.ts";
 
 const SolanaAddress = z.string().refine(isSolanaAddress, "Not a Solana address");
 
@@ -25,7 +25,11 @@ export const authRoutes: FastifyPluginAsync<AppDeps & { sessions: Sessions }> = 
   /** Step 1: issue a one-time message for the wallet to sign. */
   app.post("/auth/nonce", async (request) => {
     const { address } = NonceBody.parse(request.body);
-    const signIn = createSignInRequest({ address, webOrigin: env.WEB_ORIGIN });
+    const signIn = createSignInRequest({
+      address,
+      webOrigin: env.WEB_ORIGIN,
+      chainId: env.SOLANA_NETWORK ? networkLabel(env.SOLANA_NETWORK) : undefined,
+    });
     await redis.set(pendingKey(signIn.nonce), JSON.stringify(signIn), "EX", SIGN_IN_TTL_SECONDS);
     return { nonce: signIn.nonce, message: signIn.message };
   });

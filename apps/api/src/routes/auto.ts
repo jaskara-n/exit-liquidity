@@ -13,7 +13,6 @@ import {
   cancelPlanInstruction,
   createPlanInstruction,
   decodePlan,
-  DEFAULT_PROGRAM_ID,
   MAX_PARTS,
   minOutForPrice,
   PLAN_ACCOUNT_BYTES,
@@ -33,6 +32,7 @@ import { z } from "zod";
 
 import type { RouteDeps } from "../app.ts";
 import type { Sessions } from "../auth/session.ts";
+import { guardConfig } from "../lib/guard.ts";
 import { getMarket } from "../lib/markets.ts";
 import {
   accountExists,
@@ -46,7 +46,6 @@ import {
   TOKEN_2022_PROGRAM_ID,
   TOKEN_ACCOUNT_BYTES,
   TOKEN_PROGRAM_ID,
-  USDC_MINT,
 } from "../lib/solana.ts";
 import { getAllPools } from "./exit.ts";
 
@@ -154,17 +153,25 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
   deps,
 ) => {
   const { db, env, sessions, autoQueue } = deps;
-  const rpcUrl = env.SOLANA_RPC_URL;
-  const programId = new PublicKey(env.EXIT_GUARD_PROGRAM_ID || DEFAULT_PROGRAM_ID);
+  // Plans live on the exit-guard program's cluster, which can differ from the app's.
+  const guard = guardConfig(env);
+  const rpcUrl = guard.rpcUrl;
+  const OUTPUT_MINT = guard.outputMint;
   const executor =
     env.EXECUTOR_PUBLIC_KEY && isSolanaAddress(env.EXECUTOR_PUBLIC_KEY)
       ? new PublicKey(env.EXECUTOR_PUBLIC_KEY)
       : null;
-  const disabledReason = !executor
-    ? "Auto mode is off on this server (no executor key is configured)."
-    : !autoQueue
-      ? "Auto mode is off on this server (no job queue)."
-      : null;
+  const programId = guard.programId;
+  const disabledReason = !programId
+    ? "Auto mode is off on this server (no exit-guard program is configured)."
+    : !executor
+      ? "Auto mode is off on this server (no executor key is configured)."
+      : !autoQueue
+        ? "Auto mode is off on this server (no job queue)."
+        : null;
+  /** Why plans can't be created right now (e.g. no program on the guard's cluster), or null. */
+  const unavailable = async () =>
+    disabledReason ?? (deps.guardCheck ? await deps.guardCheck() : null);
 
   app.addHook("preHandler", sessions.requireWallet);
 
@@ -215,7 +222,12 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
   }
 
   /** Checks the plan and the permission on Solana match the row; returns the problem, if any. */
-  async function checkOnChain(row: PlanRow, parts: PartRow[], executor: PublicKey) {
+  async function checkOnChain(
+    row: PlanRow,
+    parts: PartRow[],
+    executor: PublicKey,
+    programId: PublicKey,
+  ) {
     const account = await getAccount(rpcUrl, row.planAddress);
     if (!account || account.owner !== programId.toBase58()) {
       return {
@@ -264,14 +276,16 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
       .select({ noticeAcceptedAt: wallets.autoNoticeAcceptedAt })
       .from(wallets)
       .where(eq(wallets.address, request.wallet));
+    const reason = await unavailable();
     return {
-      enabled: disabledReason === null,
-      disabledReason,
-      programId: programId.toBase58(),
+      enabled: reason === null,
+      disabledReason: reason,
+      network: guard.network,
+      programId: programId?.toBase58() ?? null,
       executor: executor?.toBase58() ?? null,
       audited: false as const,
       noticeAcceptedAt: wallet?.noticeAcceptedAt?.toISOString() ?? null,
-      outputMint: USDC_MINT,
+      outputMint: OUTPUT_MINT,
       outputSymbol: "USDC" as const,
       outputDecimals: USDC_DECIMALS,
       plans: await loadPlans(db, request.wallet),
@@ -290,8 +304,9 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
 
   /** Step 1 of starting a plan: validate it and return the unsigned transaction. */
   app.post("/me/plans", async (request, reply) => {
-    if (disabledReason || !executor) {
-      return reply.code(503).send({ error: "auto_disabled", message: disabledReason });
+    const reason = await unavailable();
+    if (reason || !executor || !programId) {
+      return reply.code(503).send({ error: "auto_disabled", message: reason });
     }
     const body = CreateBody.parse(request.body);
     const owner = new PublicKey(request.wallet);
@@ -308,7 +323,7 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
         message: "Read and accept the notice that this program has not been audited first.",
       });
     }
-    if (body.mint === USDC_MINT) return bad("Auto mode sells into USDC; pick another token.");
+    if (body.mint === OUTPUT_MINT) return bad("Auto mode sells into USDC; pick another token.");
 
     const now = Date.now();
     const expiresAt = new Date(body.expiresAt);
@@ -390,7 +405,7 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
       });
     }
 
-    const ownerOutput = associatedTokenAddress(request.wallet, USDC_MINT);
+    const ownerOutput = associatedTokenAddress(request.wallet, OUTPUT_MINT);
     const [needsOutput, accountRent, planRent] = await Promise.all([
       accountExists(rpcUrl, ownerOutput).then((exists) => !exists),
       rentExemptLamports(rpcUrl, TOKEN_ACCOUNT_BYTES),
@@ -402,13 +417,13 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
         owner,
         new PublicKey(ownerOutput),
         owner,
-        new PublicKey(USDC_MINT),
+        new PublicKey(OUTPUT_MINT),
       ),
       createPlanInstruction({
         programId,
         owner,
         mint,
-        outputMint: new PublicKey(USDC_MINT),
+        outputMint: new PublicKey(OUTPUT_MINT),
         executor,
         sizeLimit,
         expiresAt: Math.floor(expiresAt.getTime() / 1000),
@@ -446,7 +461,7 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
           mint: body.mint,
           symbol: market.symbol,
           decimals,
-          outputMint: USDC_MINT,
+          outputMint: OUTPUT_MINT,
           planAddress: plan.toBase58(),
           ownerInputAccount: input.address,
           ownerOutputAccount: ownerOutput,
@@ -499,12 +514,12 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
     if (row.status !== "awaiting_signature") {
       return { plan: (await loadPlans(db, request.wallet, [id]))[0] };
     }
-    if (!autoQueue || !executor) {
+    if (!autoQueue || !executor || !programId) {
       return reply.code(503).send({ error: "auto_disabled", message: disabledReason });
     }
     const parts = await db.select().from(autoPlanParts).where(eq(autoPlanParts.planId, id));
 
-    const problem = await checkOnChain(row, parts, executor);
+    const problem = await checkOnChain(row, parts, executor, programId);
     if (problem) return reply.code(409).send(problem);
 
     const now = Date.now();
@@ -545,7 +560,7 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
     const mint = new PublicKey(row.mint);
     const instructions: TransactionInstruction[] = [];
     const planAccount = await getAccount(rpcUrl, row.planAddress);
-    if (planAccount && planAccount.owner === programId.toBase58()) {
+    if (programId && planAccount && planAccount.owner === programId.toBase58()) {
       instructions.push(cancelPlanInstruction({ programId, owner, mint }));
     }
     instructions.push(...(await revokeInstructions(owner, row.mint, row.planAddress)));
@@ -575,7 +590,7 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
         .code(409)
         .send({ error: "not_paused", message: "Only a paused plan can be resumed." });
     }
-    if (!autoQueue || !executor) {
+    if (!autoQueue || !executor || !programId) {
       return reply.code(503).send({ error: "auto_disabled", message: disabledReason });
     }
     if (row.expiresAt.getTime() <= Date.now()) {
@@ -583,7 +598,7 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
       return reply.code(409).send({ error: "expired", message: "This plan has ended." });
     }
     const parts = await db.select().from(autoPlanParts).where(eq(autoPlanParts.planId, id));
-    const problem = await checkOnChain(row, parts, executor);
+    const problem = await checkOnChain(row, parts, executor, programId);
     if (problem) return reply.code(409).send(problem);
 
     const market = await getMarket(deps, row.mint);
@@ -630,6 +645,9 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
   /** Removes the permission in one tap: revokes every plan delegate on this token's accounts. */
   app.post("/me/permissions/revoke", async (request, reply) => {
     const { mint } = RevokeBody.parse(request.body);
+    if (!programId) {
+      return reply.code(503).send({ error: "auto_disabled", message: disabledReason });
+    }
     const owner = new PublicKey(request.wallet);
     const plan = planAddress(programId, owner, new PublicKey(mint)).toBase58();
     const instructions = await revokeInstructions(owner, mint, plan);

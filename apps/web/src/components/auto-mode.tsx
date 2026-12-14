@@ -26,6 +26,7 @@ import {
   toLocalInput,
 } from "@/lib/auto-plan";
 import { formatAmount, formatPrice, formatUsdCompact, shortAddress } from "@/lib/format";
+import { EXIT_GUARD_PROGRAM_ID } from "@/lib/config";
 import { explorerAccount, explorerTx, SaleExpiredError, signAndSend } from "@/lib/sign-and-send";
 
 import { Card, ErrorNote, Skeleton } from "./ui";
@@ -223,8 +224,13 @@ function AutoNotice({
       <h3>This program has not been audited</h3>
       <p className="small">
         Auto mode uses an on-chain program (
-        <a className="link" href={explorerAccount(data.programId)} target="_blank" rel="noreferrer">
-          {shortAddress(data.programId)}
+        <a
+          className="link"
+          href={explorerAccount(data.programId ?? EXIT_GUARD_PROGRAM_ID, "guard")}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {shortAddress(data.programId ?? EXIT_GUARD_PROGRAM_ID)}
         </a>
         ) that no outside firm has reviewed. Bugs in it could cost you tokens.
       </p>
@@ -399,6 +405,7 @@ function PlanForm({
             setBusy(status);
             if (s) setSignature(s);
           },
+          "guard",
         );
         setLanded(sig);
       }
@@ -673,7 +680,12 @@ function PlanForm({
 
       {signature && (
         <p className="small">
-          <a className="link" href={explorerTx(signature)} target="_blank" rel="noreferrer">
+          <a
+            className="link"
+            href={explorerTx(signature, "guard")}
+            target="_blank"
+            rel="noreferrer"
+          >
             View transaction on Solscan
           </a>
         </p>
@@ -710,10 +722,16 @@ export function PlanCard({
 
   async function send(transaction: string, lastValidBlockHeight: number) {
     if (!signTransaction) throw new Error("This wallet can't sign transactions for apps.");
-    await signAndSend(transaction, lastValidBlockHeight, signTransaction, (s, sig) => {
-      setBusy(s);
-      if (sig) setSignature(sig);
-    });
+    await signAndSend(
+      transaction,
+      lastValidBlockHeight,
+      signTransaction,
+      (s, sig) => {
+        setBusy(s);
+        if (sig) setSignature(sig);
+      },
+      "guard",
+    );
   }
 
   async function cancel() {
@@ -821,7 +839,7 @@ export function PlanCard({
           <dd>
             <a
               className="link"
-              href={explorerAccount(plan.planAddress)}
+              href={explorerAccount(plan.planAddress, "guard")}
               target="_blank"
               rel="noreferrer"
             >
@@ -867,7 +885,7 @@ export function PlanCard({
                     <dd>
                       <a
                         className="link"
-                        href={explorerTx(part.signature)}
+                        href={explorerTx(part.signature, "guard")}
                         target="_blank"
                         rel="noreferrer"
                       >
@@ -943,7 +961,12 @@ export function PlanCard({
       {note && <p className="small">{note}</p>}
       {signature && (
         <p className="small">
-          <a className="link" href={explorerTx(signature)} target="_blank" rel="noreferrer">
+          <a
+            className="link"
+            href={explorerTx(signature, "guard")}
+            target="_blank"
+            rel="noreferrer"
+          >
             View transaction on Solscan
           </a>
         </p>
@@ -990,8 +1013,13 @@ export function PlansScreen({ wallet }: { wallet: string }) {
       )}
       <p className="faint small">
         Program{" "}
-        <a className="link" href={explorerAccount(data.programId)} target="_blank" rel="noreferrer">
-          {shortAddress(data.programId)}
+        <a
+          className="link"
+          href={explorerAccount(data.programId ?? EXIT_GUARD_PROGRAM_ID, "guard")}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {shortAddress(data.programId ?? EXIT_GUARD_PROGRAM_ID)}
         </a>{" "}
         · not audited
       </p>

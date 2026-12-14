@@ -27,6 +27,10 @@ jobs:
         env:
           COINGECKO_API_KEY: ci-placeholder
           SESSION_SECRET: ci-placeholder-0123456789abcdef0123
+          SOLANA_NETWORK: devnet
+          SOLANA_RPC_URL: https://api.devnet.solana.com
+          NEXT_PUBLIC_SOLANA_NETWORK: devnet
+          NEXT_PUBLIC_SOLANA_RPC_URL: https://api.devnet.solana.com
         run: docker compose build
 
   anchor:

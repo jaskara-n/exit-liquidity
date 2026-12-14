@@ -5,7 +5,7 @@
  * user can choose. Every transaction is returned unsigned for the wallet to approve.
  */
 import type { TokenMarket } from "@exit-liquidity/coingecko";
-import { DEFAULT_PROGRAM_ID, planAddress } from "@exit-liquidity/exit-guard";
+import { planAddress } from "@exit-liquidity/exit-guard";
 import { valueHolding } from "@exit-liquidity/market";
 import { createBurnCheckedInstruction, createCloseAccountInstruction } from "@solana/spl-token";
 import { PublicKey, Transaction } from "@solana/web3.js";
@@ -13,6 +13,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
 import type { RouteDeps } from "../app.ts";
+import { guardConfig } from "../lib/guard.ts";
 import { getMarkets } from "../lib/markets.ts";
 import {
   getFeeForTransaction,
@@ -146,7 +147,10 @@ export function classifyAccounts(args: {
 
 export const cleanupRoutes: FastifyPluginAsync<RouteDeps> = async (app, deps) => {
   const rpcUrl = deps.env.SOLANA_RPC_URL;
-  const programId = new PublicKey(deps.env.EXIT_GUARD_PROGRAM_ID || DEFAULT_PROGRAM_ID);
+  // Plan permissions only exist on the guard's cluster; skip them when that is another cluster.
+  const guard = guardConfig(deps.env);
+  const appNetwork = deps.env.SOLANA_NETWORK ?? null;
+  const programId = guard.network === appNetwork ? guard.programId : null;
 
   async function scan(wallet: string) {
     const accounts = await getTokenAccounts(rpcUrl, wallet);
@@ -154,7 +158,7 @@ export const cleanupRoutes: FastifyPluginAsync<RouteDeps> = async (app, deps) =>
     const markets = await getMarkets(deps, [...mints, WSOL_MINT]);
     const owner = new PublicKey(wallet);
     const planDelegates = new Set(
-      mints.map((m) => planAddress(programId, owner, new PublicKey(m)).toBase58()),
+      programId ? mints.map((m) => planAddress(programId, owner, new PublicKey(m)).toBase58()) : [],
     );
     return { ...classifyAccounts({ accounts, markets, planDelegates }), markets };
   }
