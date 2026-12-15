@@ -25,6 +25,11 @@ const Env = z.object({
   EXIT_GUARD_NETWORK: z.enum(SOLANA_NETWORKS).optional(),
   EXIT_GUARD_RPC_URL: z.url().optional(),
   EXIT_GUARD_PROGRAM_ID: z.string().optional(),
+  /**
+   * Where parts are swapped: "jupiter" (mainnet) or "orca" (an Orca Whirlpool splash pool
+   * for the pair on Orca's devnet deployment, since Jupiter doesn't serve devnet).
+   */
+  EXIT_GUARD_SWAP: z.enum(["jupiter", "orca"]).default("jupiter"),
   /** Token parts are sold into on the guard's cluster; USDC when empty. */
   EXIT_GUARD_OUTPUT_MINT: z.string().optional(),
   /** How often active plans are checked for pulled liquidity and expiry. */

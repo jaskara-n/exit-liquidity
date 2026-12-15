@@ -18,6 +18,7 @@ import webpush from "web-push";
 
 import { loadEnv, parseSecretKey } from "./env.ts";
 import { executePart, watchPlans, type AutoDeps } from "./jobs/auto-exit.ts";
+import { orcaSwap } from "./jobs/swap.ts";
 import { sendPushes, watchHoldings, type PushSender } from "./jobs/holding-alerts.ts";
 import { snapshotPrices, watchedTokenAddresses } from "./jobs/snapshot-prices.ts";
 import { assertPublicEndpoint } from "./push-target.ts";
@@ -109,6 +110,8 @@ if (env.EXECUTOR_SECRET_KEY && guardRpcUrl && env.EXIT_GUARD_PROGRAM_ID) {
     db,
     coingecko,
     jupiter: createJupiterClient({ baseUrl: env.JUPITER_API_URL, apiKey: env.JUPITER_API_KEY }),
+    swap:
+      env.EXIT_GUARD_SWAP === "orca" ? orcaSwap({ rpcUrl: guardRpcUrl, label: "Orca" }) : undefined,
     connection: new Connection(guardRpcUrl, "confirmed"),
     executor: Keypair.fromSecretKey(parseSecretKey(env.EXECUTOR_SECRET_KEY)),
     programId: new PublicKey(env.EXIT_GUARD_PROGRAM_ID),
@@ -143,6 +146,7 @@ if (env.EXECUTOR_SECRET_KEY && guardRpcUrl && env.EXIT_GUARD_PROGRAM_ID) {
   log("info", "Auto mode on", {
     executor: deps.executor.publicKey.toBase58(),
     network: guardNetwork,
+    swap: env.EXIT_GUARD_SWAP,
     programId: env.EXIT_GUARD_PROGRAM_ID,
   });
 } else {

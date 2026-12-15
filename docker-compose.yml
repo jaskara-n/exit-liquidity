@@ -87,6 +87,7 @@ services:
     environment:
       <<: *server-env
       EXECUTOR_SECRET_KEY: ${EXECUTOR_SECRET_KEY:-}
+      EXIT_GUARD_SWAP: ${EXIT_GUARD_SWAP:-jupiter}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}

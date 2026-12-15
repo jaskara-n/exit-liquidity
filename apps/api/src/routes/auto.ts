@@ -162,6 +162,11 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
       ? new PublicKey(env.EXECUTOR_PUBLIC_KEY)
       : null;
   const programId = guard.programId;
+  /** The guard runs on another cluster than the app (e.g. devnet while the app is on mainnet). */
+  const crossCluster =
+    guard.network !== null &&
+    env.SOLANA_NETWORK !== undefined &&
+    guard.network !== env.SOLANA_NETWORK;
   const disabledReason = !programId
     ? "Auto mode is off on this server (no exit-guard program is configured)."
     : !executor
@@ -361,16 +366,23 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
     }
     const decimals = input.decimals;
 
-    const market = await getMarket(deps, body.mint);
-    if (!market || market.priceUsd === null) {
-      return reply.code(404).send({
-        error: "not_tracked",
-        message: "Auto mode needs CoinGecko pool data, and CoinGecko does not track this token.",
-      });
+    // CoinGecko describes tokens on the app's cluster only. A plan on another cluster (the
+    // guard on devnet) has no CoinGecko baseline, so it has no 30% liquidity pause.
+    let symbol = `${body.mint.slice(0, 4)}…`;
+    let liquidity = 0;
+    if (!crossCluster) {
+      const market = await getMarket(deps, body.mint);
+      if (!market || market.priceUsd === null) {
+        return reply.code(404).send({
+          error: "not_tracked",
+          message: "Auto mode needs CoinGecko pool data, and CoinGecko does not track this token.",
+        });
+      }
+      const pools = await getAllPools(deps, body.mint);
+      liquidity = saleLiquidityUsd(body.mint, pools.length > 0 ? pools : market.pools);
+      if (liquidity <= 0) return bad("CoinGecko shows no pool liquidity for this token.");
+      symbol = market.symbol;
     }
-    const pools = await getAllPools(deps, body.mint);
-    const liquidity = saleLiquidityUsd(body.mint, pools.length > 0 ? pools : market.pools);
-    if (liquidity <= 0) return bad("CoinGecko shows no pool liquidity for this token.");
 
     const parts = body.parts.map((p) => {
       const amount = BigInt(p.amountRaw);
@@ -459,7 +471,7 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
         .values({
           walletAddress: request.wallet,
           mint: body.mint,
-          symbol: market.symbol,
+          symbol,
           decimals,
           outputMint: OUTPUT_MINT,
           planAddress: plan.toBase58(),
@@ -601,13 +613,16 @@ export const autoRoutes: FastifyPluginAsync<RouteDeps & { sessions: Sessions }> 
     const problem = await checkOnChain(row, parts, executor, programId);
     if (problem) return reply.code(409).send(problem);
 
-    const market = await getMarket(deps, row.mint);
-    const pools = await getAllPools(deps, row.mint);
-    const liquidity = saleLiquidityUsd(row.mint, pools.length > 0 ? pools : (market?.pools ?? []));
-    if (liquidity <= 0) {
-      return reply
-        .code(409)
-        .send({ error: "no_liquidity", message: "CoinGecko shows no pool liquidity now." });
+    let liquidity = 0;
+    if (!crossCluster) {
+      const market = await getMarket(deps, row.mint);
+      const pools = await getAllPools(deps, row.mint);
+      liquidity = saleLiquidityUsd(row.mint, pools.length > 0 ? pools : (market?.pools ?? []));
+      if (liquidity <= 0) {
+        return reply
+          .code(409)
+          .send({ error: "no_liquidity", message: "CoinGecko shows no pool liquidity now." });
+      }
     }
     const resumed = await db
       .update(autoPlans)

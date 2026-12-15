@@ -1,7 +1,9 @@
 /**
- * Auto mode in the worker: sells due parts of active plans through Jupiter, with the
- * exit-guard program blocking any part below its lowest price, and pauses plans whose
- * pool liquidity (CoinGecko) drops more than 30% since they started.
+ * Auto mode in the worker: sells due parts of active plans through a swap provider
+ * (Jupiter on mainnet, an Orca pool on devnet), with the exit-guard program blocking any
+ * part below its lowest price, and pauses plans whose pool liquidity (CoinGecko) drops
+ * more than 30% since they started. Plans created without a CoinGecko baseline (tokens on
+ * a cluster CoinGecko doesn't cover, i.e. devnet) have no liquidity pause.
  */
 import type { CoinGeckoClient } from "@exit-liquidity/coingecko";
 import { autoPlanParts, autoPlans, notifications, type Db } from "@exit-liquidity/db";
@@ -21,11 +23,19 @@ import {
 import { and, eq, inArray } from "drizzle-orm";
 
 import { partSaleInstructions, receivedRaw } from "./auto-exit-tx.ts";
+import { jupiterSwap, type SwapProvider } from "./swap.ts";
 
 export interface AutoDeps {
   db: Db;
   coingecko: CoinGeckoClient;
   jupiter: JupiterClient;
+  /** Where parts are swapped; Jupiter (above) when unset. */
+  swap?: SwapProvider;
+  /**
+   * Sends a part even when the live quote is below its lowest price, so the program's
+   * on-chain check is what stops it. Only for proving the guard (scripts/guard-proof.ts).
+   */
+  sendBelowFloor?: boolean;
   connection: Connection;
   executor: Keypair;
   programId: PublicKey;
@@ -38,9 +48,6 @@ export const PRICE_RETRY_MS = 15 * 60_000;
 /** Wait before retrying a sale that failed for another reason. */
 export const ERROR_RETRY_MS = 5 * 60_000;
 export const MAX_ERROR_ATTEMPTS = 5;
-const SLIPPAGE_BPS = 100;
-/** Leaves room in the transaction for the two exit-guard instructions. */
-const MAX_ROUTE_ACCOUNTS = 40;
 
 type PlanRow = typeof autoPlans.$inferSelect;
 type PartRow = typeof autoPlanParts.$inferSelect;
@@ -217,10 +224,12 @@ async function runPart(deps: AutoDeps, planId: string, partIndex: number): Promi
     return "expired";
   }
 
-  // 1. Liquidity (CoinGecko).
-  const pools = await deps.coingecko.getTokenPools(plan.mint, 1);
-  if (await pauseIfLiquidityPulled(deps, plan, saleLiquidityUsd(plan.mint, pools))) {
-    return "paused";
+  // 1. Liquidity (CoinGecko), when the plan has a CoinGecko baseline.
+  if (Number(plan.liquidityBaselineUsd) > 0) {
+    const pools = await deps.coingecko.getTokenPools(plan.mint, 1);
+    if (await pauseIfLiquidityPulled(deps, plan, saleLiquidityUsd(plan.mint, pools))) {
+      return "paused";
+    }
   }
 
   // 2. On-chain state: the plan, the permission and the balance.
@@ -267,33 +276,29 @@ async function runPart(deps: AutoDeps, planId: string, partIndex: number): Promi
     return "paused";
   }
 
-  // 3. Price: Jupiter's live quote must reach the part's lowest price.
+  // 3. Price: the live quote must reach the part's lowest price.
+  const swapper = deps.swap ?? jupiterSwap(deps.jupiter);
   const minOut = BigInt(part.minOutRaw);
-  const quote = await deps.jupiter.quote({
-    inputMint: plan.mint,
-    outputMint: plan.outputMint,
-    amount: part.amountRaw,
-    slippageBps: SLIPPAGE_BPS,
-    maxAccounts: MAX_ROUTE_ACCOUNTS,
-  });
-  if (BigInt(quote.outAmount) < minOut) {
+  const trade = { inputMint: plan.mint, outputMint: plan.outputMint, amountRaw: part.amountRaw };
+  const quote = await swapper.quote(trade);
+  if (quote.outAmount < minOut && !deps.sendBelowFloor) {
     await retryLater(
       deps,
       plan,
       part,
       "waiting_price",
       PRICE_RETRY_MS,
-      `Jupiter quoted ${formatUsdc(quote.outAmount)} USDC, below your lowest ${formatUsdc(minOut)} USDC.`,
+      `${swapper.name} quoted ${formatUsdc(quote.outAmount)} USDC, below your lowest ${formatUsdc(minOut)} USDC.`,
     );
     return "waiting_price";
   }
 
   // 4. Build, sign and send the sale.
-  const swap = await deps.jupiter.swapInstructions({
+  const swap = await swapper.instructions({
+    ...trade,
     quote,
-    userPublicKey: deps.executor.publicKey.toBase58(),
-    destinationTokenAccount: plan.ownerOutputAccount,
-    wrapAndUnwrapSol: false,
+    executor: deps.executor.publicKey,
+    destination: plan.ownerOutputAccount,
   });
   const built = partSaleInstructions(
     {
@@ -338,6 +343,8 @@ async function runPart(deps: AutoDeps, planId: string, partIndex: number): Promi
     signature = await deps.connection.sendRawTransaction(tx.serialize(), {
       preflightCommitment: "confirmed",
       maxRetries: 3,
+      // A below-floor proof run must land on-chain to show the program rejecting it.
+      skipPreflight: deps.sendBelowFloor === true,
     });
   } catch (error) {
     return failed(deps, plan, part, error, ours);
@@ -488,13 +495,16 @@ export async function watchPlans(deps: Pick<AutoDeps, "db" | "coingecko" | "log"
   let paused = 0;
   for (const [mint, plans] of byMint) {
     let liquidity: number | null = null;
-    try {
-      liquidity = saleLiquidityUsd(mint, await deps.coingecko.getTokenPools(mint, 1));
-    } catch (error) {
-      deps.log("error", "watch-plans: CoinGecko pools failed", {
-        mint,
-        error: error instanceof Error ? error.message : String(error),
-      });
+    // Plans without a CoinGecko baseline (devnet tokens) only have their end dates checked.
+    if (plans.some((p) => Number(p.liquidityBaselineUsd) > 0)) {
+      try {
+        liquidity = saleLiquidityUsd(mint, await deps.coingecko.getTokenPools(mint, 1));
+      } catch (error) {
+        deps.log("error", "watch-plans: CoinGecko pools failed", {
+          mint,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
     }
     for (const plan of plans) {
       if (Date.now() >= plan.expiresAt.getTime()) {

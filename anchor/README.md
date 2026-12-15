@@ -57,6 +57,34 @@ It checks eight things:
 - a sale after `revoke` fails;
 - `cancel_plan` closes the account.
 
+## A real plan through a real pool (devnet, and a local copy of devnet)
+
+`apps/worker/scripts/guard-proof.ts` runs the app's own code end to end: the API routes create the
+plan (the wallet signs `create_plan` + `approve`), the worker's `executePart` sells parts through an
+**Orca Whirlpool** pool (Orca's real devnet program, `whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc`, with a
+splash pool for a test token and test USDC), then the API removes the permission and cancels the plan.
+
+| Check                                 | Result on a local validator with Orca cloned from devnet (`proof/localnet.json`)             |
+| ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Part 0, lowest price 0.40, pool ~0.50 | sold: `execute_part` → Orca swap → `finish_part`, 49.26 tUSDC received (min 40)              |
+| Part 1, lowest price 0.90             | rejected on-chain: `InstructionError [3, Custom 6011]` = `BelowLowestPrice`, no tokens moved |
+| Remove permission (one tap)           | `revoke` lands, delegate on the token account is `null`                                      |
+| Cancel                                | `cancel_plan` lands, plan account closed                                                     |
+| Guard pointed at mainnet              | API refuses the plan (503): "not deployed on mainnet"                                        |
+
+Part 1 is sent with the worker's quote pre-check switched off (`sendBelowFloor`, proof script only):
+normally the worker waits instead of sending a part the quote says is below the floor, so this is how
+the on-chain check is shown doing the blocking.
+
+**Devnet:** the devnet RPC faucet is closed, so fund a key at https://faucet.solana.com (~2.5 SOL) and run:
+
+```bash
+bash anchor/scripts/devnet-deploy.sh path/to/funded-devnet-key.json
+```
+
+It syncs the program id, builds, deploys, runs the same proof on devnet (writing `proof/devnet.json`
+with Solana Explorer links) and prints the env values to set.
+
 ## Deploy
 
 Deploying needs a funded upgrade-authority key, and is done by the operator: the repo never holds keys.
@@ -64,3 +92,6 @@ Deploying needs a funded upgrade-authority key, and is done by the operator: the
 1. Generate a program keypair.
 2. Put its address in `declare_id!`, `Anchor.toml` and `EXIT_GUARD_PROGRAM_ID`.
 3. Run `anchor build && anchor deploy --provider.cluster mainnet`.
+4. Set `EXIT_GUARD_NETWORK=mainnet-beta`, a mainnet `EXIT_GUARD_RPC_URL`, `EXIT_GUARD_PROGRAM_ID`,
+   `EXIT_GUARD_SWAP=jupiter`, an empty `EXIT_GUARD_OUTPUT_MINT` (USDC) and the `NEXT_PUBLIC_EXIT_GUARD_*`
+   twins. No code changes.
