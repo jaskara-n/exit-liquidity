@@ -147,7 +147,7 @@ function SheetBody({ wallet, holding }: { wallet: string; holding: ValuedHolding
   );
 }
 
-function OptionRow({
+export function OptionRow({
   option,
   dumpUsd,
   selected,
