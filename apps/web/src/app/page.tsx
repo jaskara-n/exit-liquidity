@@ -7,6 +7,7 @@ import { HoldingInsights } from "@/components/holding-insights";
 import { NavRow } from "@/components/nav-row";
 import { TokenSheet } from "@/components/token-sheet";
 import { WalletHome } from "@/components/wallet-home";
+import { walletHref } from "@/components/wallet-subpage";
 import type { ValuedHolding } from "@/lib/api";
 
 function WalletTab() {
@@ -30,13 +31,13 @@ function WalletTab() {
                 description="Sell in parts, never below your lowest price."
               />
               <NavRow
-                href="/report"
+                href={walletHref("/report", address)}
                 icon={ClipboardList}
                 title="Report card"
                 description="What your past sales cost in slippage."
               />
               <NavRow
-                href="/cleanup"
+                href={walletHref("/cleanup", address)}
                 icon={Recycle}
                 title="Clean up"
                 description="Close empty and dead token accounts to get SOL back."

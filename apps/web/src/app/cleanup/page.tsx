@@ -1,32 +1,39 @@
 "use client";
 
-import { useWallet } from "@solana/wallet-adapter-react";
+import { Suspense } from "react";
 
+import { CoinGeckoAttribution } from "@/components/attribution";
 import { CleanupView } from "@/components/cleanup";
-import { ConnectPrompt } from "@/components/connect-prompt";
-import { Attribution } from "@/components/ui";
+import { PickWallet, useViewedWallet, WalletSubpageHeader } from "@/components/wallet-subpage";
 
-export default function CleanupPage() {
-  const { publicKey } = useWallet();
-  const address = publicKey?.toBase58();
-
+function Cleanup() {
+  const address = useViewedWallet();
   return (
-    <>
-      <div className="page-head">
-        <h1>Clean up</h1>
-        <p className="muted">Close empty and dead token accounts and get their SOL rent back.</p>
-      </div>
+    <div className="grid gap-4">
+      <WalletSubpageHeader
+        title="Clean up"
+        description="Close empty and dead token accounts and get their SOL rent back."
+        address={address}
+      />
       {address ? (
         <CleanupView address={address} />
       ) : (
         <>
-          <ConnectPrompt title="Get your rent back">
-            Connect a Solana wallet to list token accounts that hold only rent, dead tokens, or tiny
-            balances.
-          </ConnectPrompt>
-          <Attribution />
+          <PickWallet>
+            Pick a wallet to list token accounts that hold only rent, dead tokens, or tiny balances.
+            Closing them needs that wallet connected.
+          </PickWallet>
+          <CoinGeckoAttribution />
         </>
       )}
-    </>
+    </div>
+  );
+}
+
+export default function CleanupPage() {
+  return (
+    <Suspense>
+      <Cleanup />
+    </Suspense>
   );
 }
