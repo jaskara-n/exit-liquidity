@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { api, type ExitOption, type ExitOptionsResponse } from "@/lib/api";
 import {
@@ -23,11 +23,29 @@ const SOL_MINT = "So11111111111111111111111111111111111111112";
 import { Attribution, Card, ErrorNote, Skeleton, Stat, TokenIcon } from "./ui";
 import { useApi } from "./use-api";
 
-export function ExitScreen({ wallet, mint }: { wallet: string; mint: string }) {
+export function ExitScreen({
+  wallet,
+  mint,
+  initialOptionId = null,
+}: {
+  wallet: string;
+  mint: string;
+  /** The option picked in the token sheet, so sell confirm opens on it. */
+  initialOptionId?: string | null;
+}) {
   const state = useApi(`exit:${wallet}:${mint}`, () => api.exitOptions(wallet, mint), 60_000);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialOptionId);
   // Kept here so the confirmation survives the reload that follows a sale.
   const [sales, setSales] = useState<string[]>([]);
+  const loaded = state.data !== null && state.data !== undefined;
+
+  // "Set up auto exit" in the token sheet links to #auto-exit; the section only
+  // exists once the data is in, so scroll to it then.
+  useEffect(() => {
+    if (loaded && window.location.hash === "#auto-exit") {
+      document.getElementById("auto-exit")?.scrollIntoView({ block: "start" });
+    }
+  }, [loaded]);
 
   if (state.error && !state.data) return <ErrorNote message={state.error} onRetry={state.reload} />;
   if (!state.data) {
@@ -121,7 +139,9 @@ export function ExitScreen({ wallet, mint }: { wallet: string; mint: string }) {
         </>
       )}
       <ExitLineCard wallet={wallet} mint={mint} />
-      <AutoModeSection wallet={wallet} token={token} balance={balance} />
+      <div id="auto-exit" className="scroll-mt-20">
+        <AutoModeSection wallet={wallet} token={token} balance={balance} />
+      </div>
       <Attribution />
     </>
   );
