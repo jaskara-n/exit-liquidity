@@ -149,3 +149,54 @@
     animation-duration: 1ms !important;
   }
 }
+
+/* ---------- New shell (overrides the legacy shell rules) ---------- */
+@layer components {
+  html,
+  body {
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  .topbar {
+    height: calc(56px + env(safe-area-inset-top));
+    gap: 12px;
+    background: rgb(11 12 14 / 0.82);
+    border-bottom: 1px solid var(--ui-border);
+  }
+  .topnav {
+    isolation: isolate;
+  }
+  .tabbar {
+    grid-template-columns: repeat(3, 1fr);
+    background: rgb(11 12 14 / 0.9);
+    border-top: 1px solid var(--ui-border);
+  }
+  /* The wallet picker (wallet-adapter modal) on our tokens. */
+  .wallet-adapter-modal-wrapper {
+    background: var(--ui-surface) !important;
+    border: 1px solid var(--ui-border-strong);
+    border-radius: var(--radius-xl) !important;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 0.5) !important;
+    font-family: var(--font-sans) !important;
+  }
+  .wallet-adapter-modal-title {
+    color: var(--ui-fg) !important;
+    font-weight: 600 !important;
+  }
+  .wallet-adapter-modal-list .wallet-adapter-button {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: var(--radius-md) !important;
+    font-family: var(--font-sans) !important;
+    font-weight: 500 !important;
+  }
+  .wallet-adapter-modal-list .wallet-adapter-button:not([disabled]):hover {
+    background: var(--ui-surface-2) !important;
+  }
+  .wallet-adapter-modal-button-close {
+    background: var(--ui-surface-2) !important;
+  }
+  .wallet-adapter-modal-list-more {
+    color: var(--ui-muted) !important;
+  }
+}

@@ -1,10 +1,11 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
-import Link from "next/link";
+import { ClipboardList, Recycle, Timer } from "lucide-react";
 
 import { ConnectPrompt } from "@/components/connect-prompt";
 import { HoldingInsights } from "@/components/holding-insights";
+import { NavRow } from "@/components/nav-row";
 import { RealValueView } from "@/components/real-value";
 import { Attribution } from "@/components/ui";
 
@@ -22,15 +23,26 @@ export default function RealValuePage() {
         <>
           <RealValueView address={address} linkToExit />
           <HoldingInsights address={address} />
-          <Link href="/cleanup" className="card card-link">
-            <div>
-              <h2>Clean up</h2>
-              <p className="muted small">Close empty and dead token accounts to get SOL back.</p>
-            </div>
-            <span className="chevron" aria-hidden>
-              ›
-            </span>
-          </Link>
+          <div className="grid gap-2">
+            <NavRow
+              href="/plans"
+              icon={Timer}
+              title="Auto exit plans"
+              description="Sell in parts, never below your lowest price."
+            />
+            <NavRow
+              href="/report"
+              icon={ClipboardList}
+              title="Report card"
+              description="What your past sales cost in slippage."
+            />
+            <NavRow
+              href="/cleanup"
+              icon={Recycle}
+              title="Clean up"
+              description="Close empty and dead token accounts to get SOL back."
+            />
+          </div>
         </>
       ) : (
         <>
