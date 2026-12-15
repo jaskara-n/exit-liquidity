@@ -1,6 +1,5 @@
 import { createCoinGeckoClient } from "@exit-liquidity/coingecko";
 import { createDb } from "@exit-liquidity/db";
-import { DEFAULT_PROGRAM_ID } from "@exit-liquidity/exit-guard";
 import {
   AUTO_EXIT_QUEUE,
   createAutoExitQueue,
@@ -19,6 +18,7 @@ import webpush from "web-push";
 
 import { loadEnv, parseSecretKey } from "./env.ts";
 import { executePart, watchPlans, type AutoDeps } from "./jobs/auto-exit.ts";
+import { orcaSwap } from "./jobs/swap.ts";
 import { sendPushes, watchHoldings, type PushSender } from "./jobs/holding-alerts.ts";
 import { snapshotPrices, watchedTokenAddresses } from "./jobs/snapshot-prices.ts";
 import { assertPublicEndpoint } from "./push-target.ts";
@@ -98,18 +98,23 @@ worker.on("failed", (job, error) =>
   log("error", `${job?.name ?? "job"} failed`, { jobId: job?.id, error: error.message }),
 );
 
-// Auto mode: only when the executor key and an RPC are configured.
+// Auto mode: only when the executor key and the exit-guard program are configured. Sales go
+// to the guard's cluster (EXIT_GUARD_NETWORK / EXIT_GUARD_RPC_URL), which can differ from the app's.
 const autoQueue = createAutoExitQueue(connection);
 type AutoWorker = Worker<AutoExitJobs[AutoExitJobName], unknown, AutoExitJobName>;
 let autoWorker: AutoWorker | null = null;
-if (env.EXECUTOR_SECRET_KEY && env.SOLANA_RPC_URL) {
+const guardRpcUrl = env.EXIT_GUARD_RPC_URL ?? env.SOLANA_RPC_URL;
+const guardNetwork = env.EXIT_GUARD_NETWORK ?? env.SOLANA_NETWORK;
+if (env.EXECUTOR_SECRET_KEY && guardRpcUrl && env.EXIT_GUARD_PROGRAM_ID) {
   const deps: AutoDeps = {
     db,
     coingecko,
     jupiter: createJupiterClient({ baseUrl: env.JUPITER_API_URL, apiKey: env.JUPITER_API_KEY }),
-    connection: new Connection(env.SOLANA_RPC_URL, "confirmed"),
+    swap:
+      env.EXIT_GUARD_SWAP === "orca" ? orcaSwap({ rpcUrl: guardRpcUrl, label: "Orca" }) : undefined,
+    connection: new Connection(guardRpcUrl, "confirmed"),
     executor: Keypair.fromSecretKey(parseSecretKey(env.EXECUTOR_SECRET_KEY)),
-    programId: new PublicKey(env.EXIT_GUARD_PROGRAM_ID || DEFAULT_PROGRAM_ID),
+    programId: new PublicKey(env.EXIT_GUARD_PROGRAM_ID),
     queue: autoQueue,
     log,
   };
@@ -138,9 +143,14 @@ if (env.EXECUTOR_SECRET_KEY && env.SOLANA_RPC_URL) {
   w.on("failed", (job, error) =>
     log("error", `${job?.name ?? "job"} failed`, { jobId: job?.id, error: error.message }),
   );
-  log("info", "Auto mode on", { executor: deps.executor.publicKey.toBase58() });
+  log("info", "Auto mode on", {
+    executor: deps.executor.publicKey.toBase58(),
+    network: guardNetwork,
+    swap: env.EXIT_GUARD_SWAP,
+    programId: env.EXIT_GUARD_PROGRAM_ID,
+  });
 } else {
-  log("info", "Auto mode off: EXECUTOR_SECRET_KEY or SOLANA_RPC_URL is not set");
+  log("info", "Auto mode off: EXECUTOR_SECRET_KEY, EXIT_GUARD_PROGRAM_ID or an RPC is not set");
 }
 
 log("info", "Worker started", {

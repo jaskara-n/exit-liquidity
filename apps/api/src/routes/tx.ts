@@ -2,10 +2,14 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
 import type { AppDeps } from "../app.ts";
+import { guardConfig } from "../lib/guard.ts";
 import { rpc, SolanaRpcError } from "../lib/solana.ts";
 
-const SendBody = z.object({ transaction: z.base64().max(2_000) });
+/** "app" is the app's cluster (sales, clean-up); "guard" is the exit-guard program's (auto-mode plans). */
+const Target = z.enum(["app", "guard"]).default("app");
+const SendBody = z.object({ transaction: z.base64().max(2_000), network: Target });
 const StatusParams = z.object({ signature: z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{64,88}$/) });
+const StatusQuery = z.object({ network: Target });
 
 /** Turns a preflight failure from the node into something a user can act on. */
 export function explainSendError(rpcMessage: string): string {
@@ -28,10 +32,13 @@ export function explainSendError(rpcMessage: string): string {
  * reports its status. The server never signs anything here.
  */
 export const txRoutes: FastifyPluginAsync<AppDeps> = async (app, { env }) => {
+  const rpcFor = (network: "app" | "guard") =>
+    network === "guard" ? guardConfig(env).rpcUrl : env.SOLANA_RPC_URL;
+
   app.post("/tx/send", async (request, reply) => {
-    const { transaction } = SendBody.parse(request.body);
+    const { transaction, network } = SendBody.parse(request.body);
     try {
-      const signature = await rpc<string>(env.SOLANA_RPC_URL, "sendTransaction", [
+      const signature = await rpc<string>(rpcFor(network), "sendTransaction", [
         transaction,
         {
           encoding: "base64",
@@ -55,13 +62,14 @@ export const txRoutes: FastifyPluginAsync<AppDeps> = async (app, { env }) => {
   /** Status plus the current block height, so the client knows when an unconfirmed sale has expired. */
   app.get("/tx/:signature", async (request) => {
     const { signature } = StatusParams.parse(request.params);
+    const rpcUrl = rpcFor(StatusQuery.parse(request.query).network);
     const [result, blockHeight] = await Promise.all([
       rpc<{ value: ({ confirmationStatus: string | null; err: unknown } | null)[] }>(
-        env.SOLANA_RPC_URL,
+        rpcUrl,
         "getSignatureStatuses",
         [[signature], { searchTransactionHistory: false }],
       ),
-      rpc<number>(env.SOLANA_RPC_URL, "getBlockHeight", [{ commitment: "confirmed" }]),
+      rpc<number>(rpcUrl, "getBlockHeight", [{ commitment: "confirmed" }]),
     ]);
     const status = result.value[0];
     if (!status) return { signature, status: "pending" as const, blockHeight };

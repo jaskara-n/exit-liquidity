@@ -1,0 +1,69 @@
+{
+  "network": "localnet",
+  "rpc": "http://127.0.0.1:18899",
+  "programId": "CzssWzKrV6w9w8VTtAMyESwBirHW3HSCvnGEwkagUV8h",
+  "keys": {
+    "funder": "GT93yaCmupcmJq7ZHiTU432ZJrt3VyQDxZ78yCwharec",
+    "owner": "8JFPfJkRCx7tXtV7JLo3EoVvdmNy8xjpJWxSdFgXJvrr",
+    "executor": "DXH9ZADMXUPHkcuh4xvVMGoNmhffmvWAxHFRU4b74jP4"
+  },
+  "tokens": {
+    "test": "9Nvnc6Mg1pqrVmEmraxn7yTC3YXE4fm5zngEiSVhCrhT",
+    "testUsdc": "FC4nRGFoLvXQxQ9tFhLF7PSo7BT6jJqHzLJYUJXRiFgn",
+    "ownerHolds": "1000 TEST"
+  },
+  "orcaPool": {
+    "whirlpoolProgram": "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc",
+    "pool": "HpqhXzg2hyxWDSPQj9ZDdkb3maPMVYGuT3gMm9rP9rMy",
+    "price": 0.5000000000000001,
+    "createTx": "3eyqR5g9nKo3rUTqTob9UGXL6d5RN3yMf97XeKBgeoZqwDm6tbfxebUcJoDSapCPkkL4RuCedtbnLXakb1DGz3wd",
+    "addLiquidityTx": "51AfiD8NPBsFsJbUeu3Wzxx8JYcpwpm9oZxACEN3kai3fmY27iovcBDo3Vicx3wng6PawhgRYataEfdN8ZDL3edj",
+    "links": [
+      "https://explorer.solana.com/address/HpqhXzg2hyxWDSPQj9ZDdkb3maPMVYGuT3gMm9rP9rMy?cluster=custom&customUrl=http%3A%2F%2F127.0.0.1%3A18899",
+      "https://explorer.solana.com/tx/3eyqR5g9nKo3rUTqTob9UGXL6d5RN3yMf97XeKBgeoZqwDm6tbfxebUcJoDSapCPkkL4RuCedtbnLXakb1DGz3wd?cluster=custom&customUrl=http%3A%2F%2F127.0.0.1%3A18899",
+      "https://explorer.solana.com/tx/51AfiD8NPBsFsJbUeu3Wzxx8JYcpwpm9oZxACEN3kai3fmY27iovcBDo3Vicx3wng6PawhgRYataEfdN8ZDL3edj?cluster=custom&customUrl=http%3A%2F%2F127.0.0.1%3A18899"
+    ]
+  },
+  "planCreated": {
+    "plan": "C2vNFZX2USzz1EzY7Q9pyCg1uokMbdVfBMshLJ8Y1YRf",
+    "tx": "43g542NLZGuKXSmZr4cyK9thmybJEHUNUG1XJLLW43AxcbvSxzKJhmiA3psJEYHnB4L2QiWWT8h47uc8NxsboAby",
+    "links": [
+      "https://explorer.solana.com/tx/43g542NLZGuKXSmZr4cyK9thmybJEHUNUG1XJLLW43AxcbvSxzKJhmiA3psJEYHnB4L2QiWWT8h47uc8NxsboAby?cluster=custom&customUrl=http%3A%2F%2F127.0.0.1%3A18899",
+      "https://explorer.solana.com/address/C2vNFZX2USzz1EzY7Q9pyCg1uokMbdVfBMshLJ8Y1YRf?cluster=custom&customUrl=http%3A%2F%2F127.0.0.1%3A18899"
+    ]
+  },
+  "partAccepted": {
+    "part": 0,
+    "lowestPrice": "0.4 tUSDC/TEST (min_out 40 tUSDC)",
+    "received": "49.256181 tUSDC",
+    "tx": "3enwgmMa3FnceGb1fFA8R2uSgq46cbSPEnSrGFedCwSTTXFiqvAubREAjZTXzSmHPeMQm51BDrsAZN5P3gnVeQFw",
+    "link": "https://explorer.solana.com/tx/3enwgmMa3FnceGb1fFA8R2uSgq46cbSPEnSrGFedCwSTTXFiqvAubREAjZTXzSmHPeMQm51BDrsAZN5P3gnVeQFw?cluster=custom&customUrl=http%3A%2F%2F127.0.0.1%3A18899"
+  },
+  "partRejected": {
+    "part": 1,
+    "lowestPrice": "0.9 tUSDC/TEST (min_out 90 tUSDC), pool pays ~0.5",
+    "error": "{\"InstructionError\":[3,{\"Custom\":6011}]}",
+    "programError": "BelowLowestPrice",
+    "ownerStillHolds": "900 TEST",
+    "tx": "2WR1aqHLEB8TMEKTiK2zigQTupK2R3GXfDdmjatw4Z3qG1C6HcxbSbBoisLyseqpgSCcq4cLcTRqTwT4ybhd14DY",
+    "link": "https://explorer.solana.com/tx/2WR1aqHLEB8TMEKTiK2zigQTupK2R3GXfDdmjatw4Z3qG1C6HcxbSbBoisLyseqpgSCcq4cLcTRqTwT4ybhd14DY?cluster=custom&customUrl=http%3A%2F%2F127.0.0.1%3A18899"
+  },
+  "permissionRemoved": {
+    "tx": "3AFHNsKbZf2VfBMJCZGFEZgdRBHf3r3fEBnk66QrN9Y865AnvL4zQFB5e3FQsAwcUbkgfCUaNmE4u2xmK8zFZeRX",
+    "delegateOnChain": null,
+    "delegatedAmount": "0",
+    "link": "https://explorer.solana.com/tx/3AFHNsKbZf2VfBMJCZGFEZgdRBHf3r3fEBnk66QrN9Y865AnvL4zQFB5e3FQsAwcUbkgfCUaNmE4u2xmK8zFZeRX?cluster=custom&customUrl=http%3A%2F%2F127.0.0.1%3A18899"
+  },
+  "planCancelled": {
+    "tx": "2erk1NqjkPrLxpyXsKdaT9mSLt5F8nHqYUyH6n2rLpHjcNaPxNJnfviv1ZBiBqqj2TJCDhHzMNdLNp4jsVD1rVbz",
+    "planAccount": "closed",
+    "link": "https://explorer.solana.com/tx/2erk1NqjkPrLxpyXsKdaT9mSLt5F8nHqYUyH6n2rLpHjcNaPxNJnfviv1ZBiBqqj2TJCDhHzMNdLNp4jsVD1rVbz?cluster=custom&customUrl=http%3A%2F%2F127.0.0.1%3A18899"
+  },
+  "mainnetRefused": {
+    "status": 503,
+    "body": {
+      "error": "auto_disabled",
+      "message": "The exit-guard program is not deployed on mainnet, so no plan can be enforced there yet."
+    }
+  }
+}

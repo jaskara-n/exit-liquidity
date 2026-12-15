@@ -3,6 +3,9 @@ import { formatPct, formatPrice, formatUsd, shortAddress } from "./format.ts";
 
 export const CARD_WIDTH = 1080;
 export const CARD_HEIGHT = 1080;
+/** Wallet "shown to if sold" card size. */
+export const WALLET_CARD_WIDTH = 1200;
+export const WALLET_CARD_HEIGHT = 630;
 export const ATTRIBUTION = "Data by CoinGecko API";
 
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -26,6 +29,8 @@ export interface CardSpec {
   /** Large headline number. */
   headline: { label: string; value: string; tone: CardTone };
   rows: CardRow[];
+  /** Wallet cards: the two real totals, animated on screen and drawn into the PNG. */
+  figures?: { shownUsd: number; ifSoldUsd: number };
   footer: string;
   attribution: string;
 }
@@ -57,9 +62,18 @@ export function walletCard(
     subtitle: "Shown value vs if sold now",
     headline: { label: "If sold now", value: formatUsd(t.ifSoldNowUsd), tone: "neutral" },
     rows,
+    figures: { shownUsd: t.shownValueUsd, ifSoldUsd: t.ifSoldNowUsd },
     footer: shareUrl,
     attribution: ATTRIBUTION,
   };
+}
+
+/** Screen-reader summary of a card. */
+export function cardDescription(spec: CardSpec): string {
+  if (spec.figures) {
+    return `${spec.title}: ${formatUsd(spec.figures.shownUsd)} shown, ${formatUsd(spec.figures.ifSoldUsd)} if you sold now. ${spec.attribution}`;
+  }
+  return `${spec.title}: ${spec.headline.label} ${spec.headline.value}. ${spec.attribution}`;
 }
 
 export function dumpCard(

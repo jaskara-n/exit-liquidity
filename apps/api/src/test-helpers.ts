@@ -2,6 +2,8 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { DEFAULT_PROGRAM_ID } from "@exit-liquidity/exit-guard";
+
 import type { Env } from "./env.ts";
 
 export const testEnv = (overrides: Partial<Env> = {}): Env => ({
@@ -15,6 +17,8 @@ export const testEnv = (overrides: Partial<Env> = {}): Env => ({
   COINGECKO_API_PLAN: "demo",
   SOLANA_RPC_URL: "http://localhost:8899",
   SESSION_SECRET: "x".repeat(32),
+  // Auto mode needs a configured program; tests use the address in the program source.
+  EXIT_GUARD_PROGRAM_ID: DEFAULT_PROGRAM_ID,
   ...overrides,
 });
 

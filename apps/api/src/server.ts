@@ -4,6 +4,7 @@ import { createAutoExitQueue, createPricesQueue, createRedis } from "@exit-liqui
 
 import { buildApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
+import { createGuardCheck, guardConfig } from "./lib/guard.ts";
 
 const env = loadEnv();
 const { db, close: closeDb } = createDb(env.DATABASE_URL);
@@ -15,7 +16,9 @@ const coingecko = createCoinGeckoClient({
   plan: env.COINGECKO_API_PLAN,
 });
 
-const app = await buildApp({ env, db, redis, pricesQueue, autoQueue, coingecko });
+const guardCheck = createGuardCheck(guardConfig(env));
+
+const app = await buildApp({ env, db, redis, pricesQueue, autoQueue, coingecko, guardCheck });
 
 async function shutdown(signal: string) {
   app.log.info({ signal }, "Shutting down");

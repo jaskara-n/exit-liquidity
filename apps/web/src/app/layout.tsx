@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Providers } from "@/components/providers";
 
-import "./globals.css";
+// Inter, self-hosted from npm (no request to Google at build or run time).
+import "@fontsource-variable/inter";
+import "./app.css";
 
 export const metadata: Metadata = {
   title: "Exit Liquidity",

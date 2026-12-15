@@ -10,6 +10,7 @@ import { ZodError } from "zod";
 
 import { createSessions } from "./auth/session.ts";
 import type { Env } from "./env.ts";
+import type { GuardCheck } from "./lib/guard.ts";
 import { alertRoutes } from "./routes/alerts.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { autoRoutes } from "./routes/auto.ts";
@@ -34,6 +35,8 @@ export interface AppDeps {
   /** Auto mode schedules sales here; auto mode is off without it. */
   autoQueue?: AutoExitQueue;
   coingecko: CoinGeckoClient;
+  /** Confirms the exit-guard program is deployed on its cluster before plans are created. */
+  guardCheck?: GuardCheck;
   /** Defaults to a client built from JUPITER_API_URL / JUPITER_API_KEY. */
   jupiter?: JupiterClient;
 }

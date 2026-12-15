@@ -14,7 +14,11 @@ import {
   TransactionInstruction,
 } from "@solana/web3.js";
 
-/** Default program address (the program's declare_id!). Override with EXIT_GUARD_PROGRAM_ID. */
+/**
+ * The address in the program source's declare_id!, for this package's tests and the local
+ * chain test only. The API, worker and web app never fall back to it: they read
+ * EXIT_GUARD_PROGRAM_ID and turn auto mode off when it is empty.
+ */
 export const DEFAULT_PROGRAM_ID = "CzssWzKrV6w9w8VTtAMyESwBirHW3HSCvnGEwkagUV8h";
 export const MAX_PARTS = 12;
 /** Size of the Plan account (Plan::SPACE in the program); its rent comes back on cancel. */

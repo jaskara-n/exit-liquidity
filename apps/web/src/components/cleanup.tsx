@@ -1,6 +1,8 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+import { AlertTriangle, ExternalLink, Flame, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
@@ -8,9 +10,16 @@ import { api, type CleanupAccount, type CleanupList } from "@/lib/api";
 import { batch, isSelected, selectionTotals } from "@/lib/cleanup";
 import { formatAmount, formatUsd, shortAddress } from "@/lib/format";
 import { explorerAccount, explorerTx, relayAndConfirm, signMany } from "@/lib/sign-and-send";
+import { cn } from "@/lib/utils";
 
-import { Attribution, Card, ErrorNote, Skeleton } from "./ui";
+import { CoinGeckoAttribution } from "./attribution";
+import { CountUp } from "./count-up";
+import { Button } from "./ui/button";
+import { Card } from "./ui/card";
+import { Skeleton } from "./ui/misc";
 import { useApi } from "./use-api";
+
+const H2 = "m-0 text-[15px] font-semibold";
 
 const GROUPS: { kind: CleanupAccount["kind"]; title: string; hint: string }[] = [
   { kind: "empty", title: "Empty accounts", hint: "No tokens inside. Closing returns the rent." },
@@ -39,12 +48,24 @@ const formatSol = (sol: number) => `${sol.toFixed(sol < 0.001 ? 6 : 4)} SOL`;
 export function CleanupView({ address }: { address: string }) {
   const state = useApi(`cleanup:${address}`, () => api.cleanup(address));
 
-  if (state.error && !state.data) return <ErrorNote message={state.error} onRetry={state.reload} />;
+  if (state.error && !state.data) {
+    return (
+      <Card className="grid gap-3 p-5">
+        <p className="m-0 text-sm text-bad" role="alert">
+          {state.error}
+        </p>
+        <Button variant="secondary" onClick={state.reload}>
+          Try again
+        </Button>
+      </Card>
+    );
+  }
   if (!state.data) {
     return (
-      <Card>
-        <Skeleton lines={5} />
-      </Card>
+      <div className="grid gap-4" aria-busy aria-label="Loading token accounts">
+        <Skeleton className="h-[134px] rounded-lg" />
+        <Skeleton className="h-[290px] rounded-lg" />
+      </div>
     );
   }
   return <CleanupBody key={address} wallet={address} list={state.data} reload={state.reload} />;
@@ -59,7 +80,8 @@ function CleanupBody({
   list: CleanupList;
   reload: () => void;
 }) {
-  const { signTransaction, signAllTransactions } = useWallet();
+  const { publicKey, signTransaction, signAllTransactions } = useWallet();
+  const { setVisible } = useWalletModal();
   const [overrides, setOverrides] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -158,30 +180,42 @@ function CleanupBody({
   }
 
   const locked = busy !== null;
-  const cannotSign = !signTransaction && !signAllTransactions;
+  // Reading needs no wallet; closing needs the wallet that owns these accounts.
+  const connected = publicKey?.toBase58() ?? null;
+  const isOwner = connected === wallet;
+  const cannotSign = isOwner && !signTransaction && !signAllTransactions;
   const empty = list.accounts.length === 0;
+  const rentSol = list.totalRentLamports / 1e9;
 
   return (
-    <>
-      <Card className="hero">
-        <div className="hero-label">Rent locked in token accounts</div>
-        <div className="hero-value">{formatSol(list.totalRentLamports / 1e9)}</div>
-        <div className="hero-compare">
+    <div className="grid gap-4">
+      <Card className="grid gap-2 p-5">
+        <div className="text-[13px] font-medium text-muted-foreground">
+          Rent locked in token accounts
+        </div>
+        <CountUp
+          value={rentSol}
+          format={formatSol}
+          className="block text-[44px] leading-none font-semibold tracking-tight"
+        />
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
           <span>
             {list.accounts.length} {list.accounts.length === 1 ? "account" : "accounts"} can be
             closed
           </span>
           {list.solPriceUsd !== null && (
-            <span className="pill pill-neutral">
-              ≈ {formatUsd((list.totalRentLamports / 1e9) * list.solPriceUsd)}
+            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[12px] font-medium">
+              ≈ {formatUsd(rentSol * list.solPriceUsd)}
             </span>
           )}
         </div>
       </Card>
 
       {empty && (
-        <Card>
-          <p className="muted">No token accounts to close in this wallet.</p>
+        <Card className="p-5">
+          <p className="m-0 text-[13px] text-muted-foreground">
+            No token accounts to close in this wallet.
+          </p>
         </Card>
       )}
 
@@ -189,25 +223,26 @@ function CleanupBody({
         const rows = list.accounts.filter((a) => a.kind === group.kind);
         if (rows.length === 0) return null;
         const allOn = rows.every((a) => isSelected(a, overrides));
+        const headingId = `cleanup-${group.kind}`;
         return (
-          <Card key={group.kind} className="list-card">
-            <div className="cleanup-head">
-              <div>
-                <h2>
-                  {group.title} <span className="faint">({rows.length})</span>
+          <Card key={group.kind} className="overflow-hidden" aria-labelledby={headingId}>
+            <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
+              <div className="grid gap-0.5">
+                <h2 id={headingId} className={H2}>
+                  {group.title} <span className="font-normal text-faint">({rows.length})</span>
                 </h2>
-                <p className="muted small">{group.hint}</p>
+                <p className="m-0 text-[12px] text-muted-foreground">{group.hint}</p>
               </div>
-              <button
-                type="button"
-                className="link"
+              <Button
+                variant="ghost"
+                size="sm"
                 disabled={locked}
                 onClick={() => setGroup(group.kind, !allOn)}
               >
                 {allOn ? "Clear" : "Select all"}
-              </button>
+              </Button>
             </div>
-            <ul className="cleanup-list">
+            <ul className="m-0 list-none border-t border-border p-0">
               {rows.map((a) => (
                 <CleanupRow
                   key={a.address}
@@ -223,16 +258,20 @@ function CleanupBody({
       })}
 
       {list.skipped.length > 0 && (
-        <Card>
-          <h2>Skipped ({list.skipped.length})</h2>
-          <p className="muted small">These accounts can&apos;t be closed from here.</p>
-          <ul className="cleanup-list">
+        <Card className="grid gap-3 p-5">
+          <div className="grid gap-0.5">
+            <h2 className={H2}>Skipped ({list.skipped.length})</h2>
+            <p className="m-0 text-[12px] text-muted-foreground">
+              These accounts can&apos;t be closed from here.
+            </p>
+          </div>
+          <ul className="m-0 grid list-none gap-2 p-0">
             {list.skipped.map((s) => (
-              <li key={s.address} className="cleanup-skipped">
-                <div>
-                  <strong>{s.symbol ?? shortAddress(s.mint)}</strong>{" "}
+              <li key={s.address} className="grid gap-0.5 text-[13px]">
+                <div className="flex items-baseline gap-2">
+                  <strong>{s.symbol ?? shortAddress(s.mint)}</strong>
                   <a
-                    className="faint small"
+                    className="text-[12px] text-faint hover:text-muted-foreground"
                     href={explorerAccount(s.address)}
                     target="_blank"
                     rel="noreferrer"
@@ -240,79 +279,104 @@ function CleanupBody({
                     {shortAddress(s.address)}
                   </a>
                 </div>
-                <div className="muted small">{s.reason}</div>
+                <div className="text-[12px] text-muted-foreground">{s.reason}</div>
               </li>
             ))}
           </ul>
-          <p className="small">
-            <Link className="link" href="/plans">
-              Auto mode plans
-            </Link>
-          </p>
+          <Link
+            className="w-fit text-[13px] text-primary underline-offset-4 hover:underline"
+            href="/plans"
+          >
+            Auto exit plans
+          </Link>
         </Card>
       )}
 
       {!empty && (
-        <Card className="cleanup-action">
-          <dl className="kv">
-            <div>
-              <dt>Selected</dt>
-              <dd>
+        <Card className="grid gap-3 p-5">
+          <dl className="m-0 grid gap-1.5 text-[13px]">
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Selected</dt>
+              <dd className="m-0 font-medium">
                 {totals.count} of {list.accounts.length}
               </dd>
             </div>
-            <div>
-              <dt>SOL you get back</dt>
-              <dd>
-                <strong>{formatSol(totals.rentSol)}</strong>
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">SOL you get back</dt>
+              <dd className="m-0">
+                <strong className="text-good">{formatSol(totals.rentSol)}</strong>
                 {totals.rentUsd !== null && (
-                  <span className="faint"> ≈ {formatUsd(totals.rentUsd)}</span>
+                  <span className="text-faint"> ≈ {formatUsd(totals.rentUsd)}</span>
                 )}
               </dd>
             </div>
             {totals.lowValueCount > 0 && (
-              <div>
-                <dt>Low-value tokens burned, if sold now</dt>
-                <dd>{formatUsd(totals.giveUpUsd)}</dd>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">Low-value tokens burned, if sold now</dt>
+                <dd className="m-0 font-medium">{formatUsd(totals.giveUpUsd)}</dd>
               </div>
             )}
           </dl>
-          <p className="notice small">
+          <p className="m-0 flex items-center gap-2 text-[12px] text-warn">
+            <AlertTriangle className="size-4 shrink-0" aria-hidden />
             Burned tokens are gone for good. Closing can&apos;t be undone.
           </p>
-          {cannotSign && (
-            <p className="error small">
-              This wallet can&apos;t sign transactions for apps. Connect another wallet to clean up.
-            </p>
-          )}
-          <button
-            className="button block"
-            disabled={locked || totals.count === 0 || cannotSign}
-            onClick={burn}
-          >
-            {busy ?? `Burn & close ${totals.count} ${totals.count === 1 ? "account" : "accounts"}`}
-          </button>
-          {!signAllTransactions && signTransaction && (
-            <p className="faint small">
-              This wallet signs one transaction at a time, so it may ask more than once.
-            </p>
+          {!isOwner ? (
+            <>
+              {connected !== null && (
+                <p className="m-0 text-[13px] text-bad" role="alert">
+                  You are connected as {shortAddress(connected)}, but these accounts belong to{" "}
+                  {shortAddress(wallet)}. Switch to that wallet to clean up.
+                </p>
+              )}
+              <Button size="lg" onClick={() => setVisible(true)}>
+                <Wallet aria-hidden />
+                {connected === null ? "Connect wallet to clean up" : "Switch wallet"}
+              </Button>
+            </>
+          ) : (
+            <>
+              {cannotSign && (
+                <p className="m-0 text-[13px] text-bad" role="alert">
+                  This wallet can&apos;t sign transactions for apps. Connect another wallet to clean
+                  up.
+                </p>
+              )}
+              <Button
+                size="lg"
+                disabled={locked || totals.count === 0 || cannotSign}
+                onClick={burn}
+              >
+                <Flame aria-hidden />
+                {busy ??
+                  `Burn & close ${totals.count} ${totals.count === 1 ? "account" : "accounts"}`}
+              </Button>
+              {!signAllTransactions && signTransaction && (
+                <p className="m-0 text-[12px] text-faint">
+                  This wallet signs one transaction at a time, so it may ask more than once.
+                </p>
+              )}
+            </>
           )}
         </Card>
       )}
 
-      {note && <p className="muted small">{note}</p>}
+      {note && <p className="m-0 text-[13px] text-muted-foreground">{note}</p>}
       {progress.length > 0 && (
-        <Card>
-          <h2>Progress</h2>
-          <ul className="cleanup-list">
+        <Card className="grid gap-3 p-5" aria-live="polite">
+          <h2 className={H2}>Progress</h2>
+          <ul className="m-0 grid list-none gap-2 p-0">
             {progress.map((p, i) => (
-              <li key={i} className="cleanup-progress">
-                <div>
+              <li key={i} className="flex items-start justify-between gap-3 text-[13px]">
+                <div className="grid gap-0.5">
                   <div>
                     Transaction {i + 1} · {p.accounts} {p.accounts === 1 ? "account" : "accounts"}
                   </div>
                   <div
-                    className={`small ${p.failed ? "error" : p.done ? "tone-good" : "muted"}`}
+                    className={cn(
+                      "text-[12px]",
+                      p.failed ? "text-bad" : p.done ? "text-good" : "text-muted-foreground",
+                    )}
                     role={p.failed ? "alert" : undefined}
                   >
                     {p.status}
@@ -320,12 +384,13 @@ function CleanupBody({
                 </div>
                 {p.signature && (
                   <a
-                    className="link small"
+                    className="inline-flex shrink-0 items-center gap-1 text-[12px] text-primary underline-offset-4 hover:underline"
                     href={explorerTx(p.signature)}
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Solscan
+                    Solana Explorer
+                    <ExternalLink className="size-3.5" aria-hidden />
                   </a>
                 )}
               </li>
@@ -333,9 +398,13 @@ function CleanupBody({
           </ul>
         </Card>
       )}
-      {error && <p className="error small">{error}</p>}
-      <Attribution />
-    </>
+      {error && (
+        <p className="m-0 text-[13px] text-bad" role="alert">
+          {error}
+        </p>
+      )}
+      <CoinGeckoAttribution />
+    </div>
   );
 }
 
@@ -352,25 +421,37 @@ function CleanupRow({
 }) {
   const name = a.symbol ?? shortAddress(a.mint);
   return (
-    <li>
-      <label className="cleanup-row">
-        <input type="checkbox" checked={checked} disabled={disabled} onChange={onToggle} />
-        <div className="cleanup-main">
-          <div className="holding-symbol">{name}</div>
-          <div className="holding-amount">
-            {a.kind === "empty" ? "Empty" : formatAmount(a.amount)}
-          </div>
-          <div className="faint small">{a.reason}</div>
-        </div>
-        <div className="cleanup-values">
+    <li className="border-b border-border last:border-0">
+      <label
+        className={cn(
+          "flex min-h-[68px] cursor-pointer items-center gap-3 px-5 py-3 transition-colors hover:bg-surface-2",
+          disabled && "cursor-default opacity-60",
+        )}
+      >
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          onChange={onToggle}
+          className="size-5 shrink-0 cursor-pointer accent-primary"
+        />
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          <span className="truncate text-[15px] font-semibold">{name}</span>
+          <span className="truncate text-[12px] text-muted-foreground">
+            {a.kind === "empty" ? "Empty" : formatAmount(a.amount)} · {a.reason}
+          </span>
+        </span>
+        <span className="grid shrink-0 justify-items-end gap-0.5 text-[13px]">
           {a.kind !== "empty" && (
-            <div>{a.shownValueUsd === null ? "no price" : formatUsd(a.shownValueUsd)}</div>
+            <span>{a.shownValueUsd === null ? "no price" : formatUsd(a.shownValueUsd)}</span>
           )}
           {a.kind === "low_value" && a.ifSoldNowUsd !== null && (
-            <div className="faint small">if sold now {formatUsd(a.ifSoldNowUsd)}</div>
+            <span className="text-[12px] text-faint">if sold now {formatUsd(a.ifSoldNowUsd)}</span>
           )}
-          <div className="tone-good small">+{formatSol(a.rentLamports / 1e9)}</div>
-        </div>
+          <span className="text-[12px] font-medium text-good">
+            +{formatSol(a.rentLamports / 1e9)}
+          </span>
+        </span>
       </label>
     </li>
   );

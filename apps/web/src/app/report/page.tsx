@@ -1,32 +1,38 @@
 "use client";
 
-import { useWallet } from "@solana/wallet-adapter-react";
+import { Suspense } from "react";
 
-import { ConnectPrompt } from "@/components/connect-prompt";
+import { CoinGeckoAttribution } from "@/components/attribution";
 import { ReportCardView } from "@/components/report-card";
-import { Attribution } from "@/components/ui";
+import { PickWallet, useViewedWallet, WalletSubpageHeader } from "@/components/wallet-subpage";
 
-export default function ReportPage() {
-  const { publicKey } = useWallet();
-  const address = publicKey?.toBase58();
-
+function Report() {
+  const address = useViewedWallet();
   return (
-    <>
-      <div className="page-head">
-        <h1>Report card</h1>
-        <p className="muted">What your past sales cost in slippage, and how you tend to sell.</p>
-      </div>
+    <div className="grid gap-4">
+      <WalletSubpageHeader
+        title="Report card"
+        description="What past sales cost in slippage, and how this wallet tends to sell."
+        address={address}
+      />
       {address ? (
-        <ReportCardView address={address} />
+        <ReportCardView key={address} address={address} />
       ) : (
         <>
-          <ConnectPrompt title="See what your sales cost">
-            Connect a Solana wallet to compare each past sale with the CoinGecko market value at
-            that time.
-          </ConnectPrompt>
-          <Attribution />
+          <PickWallet>
+            Pick a wallet to compare each past sale with the CoinGecko market value at that time.
+          </PickWallet>
+          <CoinGeckoAttribution />
         </>
       )}
-    </>
+    </div>
+  );
+}
+
+export default function ReportPage() {
+  return (
+    <Suspense>
+      <Report />
+    </Suspense>
   );
 }
