@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
+import { PageHead } from "@/components/real-value";
 import { CheckScreen } from "@/components/token-check";
 
 function CheckPageInner() {
@@ -12,12 +13,11 @@ function CheckPageInner() {
 
   return (
     <>
-      <div className="page-head">
-        <h1>Before buying</h1>
-        <p className="muted">
+      <PageHead title="Before buying">
+        <p className="m-0 text-sm text-muted-foreground">
           Find the real token, see what a round trip costs and how much you can buy safely.
         </p>
-      </div>
+      </PageHead>
       <CheckScreen
         mint={mint}
         onSelect={(m) => router.push(m ? `/check?mint=${encodeURIComponent(m)}` : "/check")}

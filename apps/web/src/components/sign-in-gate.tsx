@@ -2,7 +2,8 @@
 
 import { shortAddress } from "@/lib/format";
 
-import { Skeleton } from "./ui";
+import { Button } from "./ui/button";
+import { Skeleton } from "./ui/misc";
 import type { useWalletSession } from "./use-wallet-session";
 
 /** Offered wherever a /me route needs a session. Same wallet-message sign-in as the account page. */
@@ -14,22 +15,35 @@ export function SignInGate({
   what: string;
 }) {
   const { state, address, signIn, error } = session;
-  if (state.status === "checking") return <Skeleton lines={2} />;
+  if (state.status === "checking") {
+    return <Skeleton aria-busy="true" aria-label="Loading" className="h-[104px] w-full" />;
+  }
   return (
-    <div className="stack">
-      <p className="muted small">
+    <div className="grid gap-3">
+      <p className="m-0 text-[13px] text-muted-foreground">
         {what} is tied to your account. Signing a message proves you own{" "}
-        {address ? <code>{shortAddress(address)}</code> : "this wallet"}. It is free and sends no
-        transaction.
+        {address ? (
+          <code className="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-[12px]">
+            {shortAddress(address)}
+          </code>
+        ) : (
+          "this wallet"
+        )}
+        . It is free and sends no transaction.
       </p>
-      <button
-        className="button secondary block"
+      <Button
+        variant="secondary"
+        className="w-full"
         onClick={signIn}
         disabled={state.status === "signing-in" || !address}
       >
         {state.status === "signing-in" ? "Waiting for wallet…" : "Sign in with wallet"}
-      </button>
-      {error && <p className="error small">{error}</p>}
+      </Button>
+      {error && (
+        <p role="alert" className="m-0 text-[13px] text-bad">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

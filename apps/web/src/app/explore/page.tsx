@@ -4,14 +4,16 @@ import { ShieldCheck } from "lucide-react";
 
 import { ExploreScreen } from "@/components/explore";
 import { NavRow } from "@/components/nav-row";
+import { PageHead } from "@/components/real-value";
 
 export default function ExplorePage() {
   return (
     <>
-      <div className="page-head">
-        <h1>Explore</h1>
-        <p className="muted">Look at any wallet or token, using real CoinGecko pool data.</p>
-      </div>
+      <PageHead title="Explore">
+        <p className="m-0 text-sm text-muted-foreground">
+          Look at any wallet or token, using real CoinGecko pool data.
+        </p>
+      </PageHead>
       <NavRow
         href="/check"
         icon={ShieldCheck}
