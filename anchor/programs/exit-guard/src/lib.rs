@@ -25,7 +25,7 @@ use anchor_spl::token_interface::{
     transfer_checked, Mint, TokenAccount, TokenInterface, TransferChecked,
 };
 
-declare_id!("CzssWzKrV6w9w8VTtAMyESwBirHW3HSCvnGEwkagUV8h");
+declare_id!("2sLy7DcX7tP3RxQEUwkNB6xTgxLFF7WsiDnNscb4eCBH");
 
 pub const MAX_PARTS: usize = 12;
 pub const PLAN_SEED: &[u8] = b"plan";

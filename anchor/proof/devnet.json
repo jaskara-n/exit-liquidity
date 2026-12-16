@@ -1,0 +1,42 @@
+{
+  "network": "devnet",
+  "rpc": "https://api.devnet.solana.com",
+  "programId": "2sLy7DcX7tP3RxQEUwkNB6xTgxLFF7WsiDnNscb4eCBH",
+  "keys": {
+    "funder": "FquQ4Qm3m7oZKiWqMqZAHJjmwd2sxuS6T8VQ4BeMFURL",
+    "owner": "BcKe9L6sr7BctLrjQFArKhpvEGgiAeusfEWPcbQDPtA1",
+    "executor": "CcWpSTmg4kdeVy5HKfdDZk17VeWx94MSyDgEdLNNTgxG"
+  },
+  "tokens": {
+    "test": "CQPCutByyDKynPKqT7TbmD4Uq34nnTFDzRD1wLmMChH1",
+    "testUsdc": "8pq4YamJcfB1bK2hKWCwfv5uvxq3k6Uy7qBZB7QzCiJX",
+    "ownerHolds": "1000 TEST"
+  },
+  "orcaPool": {
+    "whirlpoolProgram": "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc",
+    "pool": "FwXinybmnqmRzkJC3YwAw61dKXTzuTh47eRfHYJuPgzT",
+    "price": 0.4999999999999999,
+    "createTx": "4xv5Msigq7Yc64hjoEYxv8wz1jngzUfeneUaXxXTkPB4gnDcWyMJrKBtDn8HAqMuVn6jM5jPiUWQ8Zp2AnwUJpod",
+    "addLiquidityTx": "26bhbuFAo7an7s9aMr6nVftqtSK37jsxvcytughSbcymExfiazkr4fxfr62E2HuT5Qwm9zQyqZFhLv1NRR937mWr",
+    "links": [
+      "https://explorer.solana.com/address/FwXinybmnqmRzkJC3YwAw61dKXTzuTh47eRfHYJuPgzT?cluster=devnet",
+      "https://explorer.solana.com/tx/4xv5Msigq7Yc64hjoEYxv8wz1jngzUfeneUaXxXTkPB4gnDcWyMJrKBtDn8HAqMuVn6jM5jPiUWQ8Zp2AnwUJpod?cluster=devnet",
+      "https://explorer.solana.com/tx/26bhbuFAo7an7s9aMr6nVftqtSK37jsxvcytughSbcymExfiazkr4fxfr62E2HuT5Qwm9zQyqZFhLv1NRR937mWr?cluster=devnet"
+    ]
+  },
+  "planCreated": {
+    "plan": "HUWQKKemuZmWJHiQF4Yw2EsuvGQxA1v2DXMc6MvE4EpS",
+    "tx": "JMoaPwQmqL4YV7bVDCUujNHxWcfwX3gfaT7nN2QApk3dsfU3ry6TTvFsjKX3wJHjV29CrfkVKahENiS1AtqKjvv",
+    "links": [
+      "https://explorer.solana.com/tx/JMoaPwQmqL4YV7bVDCUujNHxWcfwX3gfaT7nN2QApk3dsfU3ry6TTvFsjKX3wJHjV29CrfkVKahENiS1AtqKjvv?cluster=devnet",
+      "https://explorer.solana.com/address/HUWQKKemuZmWJHiQF4Yw2EsuvGQxA1v2DXMc6MvE4EpS?cluster=devnet"
+    ]
+  },
+  "partAccepted": {
+    "part": 0,
+    "lowestPrice": "0.4 tUSDC/TEST (min_out 40 tUSDC)",
+    "received": "49.256181 tUSDC",
+    "tx": "2GHZ9rUFohfzj9g8XiYqBQRiuR3HhsspbXt4aBX2NSBnEhDAbuhBH53UrhdtsuaS2rx5S3nnfP1pnYmGk1LDkULP",
+    "link": "https://explorer.solana.com/tx/2GHZ9rUFohfzj9g8XiYqBQRiuR3HhsspbXt4aBX2NSBnEhDAbuhBH53UrhdtsuaS2rx5S3nnfP1pnYmGk1LDkULP?cluster=devnet"
+  }
+}

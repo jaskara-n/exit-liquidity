@@ -9,7 +9,10 @@ skip-lint = false
 exit_guard = "CzssWzKrV6w9w8VTtAMyESwBirHW3HSCvnGEwkagUV8h"
 
 [programs.mainnet]
-exit_guard = "CzssWzKrV6w9w8VTtAMyESwBirHW3HSCvnGEwkagUV8h"
+exit_guard = "2sLy7DcX7tP3RxQEUwkNB6xTgxLFF7WsiDnNscb4eCBH"
+
+[registry]
+url = "https://api.apr.dev"
 
 [provider]
 cluster = "localnet"

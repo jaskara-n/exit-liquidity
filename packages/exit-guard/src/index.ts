@@ -19,7 +19,7 @@ import {
  * chain test only. The API, worker and web app never fall back to it: they read
  * EXIT_GUARD_PROGRAM_ID and turn auto mode off when it is empty.
  */
-export const DEFAULT_PROGRAM_ID = "CzssWzKrV6w9w8VTtAMyESwBirHW3HSCvnGEwkagUV8h";
+export const DEFAULT_PROGRAM_ID = "2sLy7DcX7tP3RxQEUwkNB6xTgxLFF7WsiDnNscb4eCBH";
 export const MAX_PARTS = 12;
 /** Size of the Plan account (Plan::SPACE in the program); its rent comes back on cancel. */
 export const PLAN_ACCOUNT_BYTES =
